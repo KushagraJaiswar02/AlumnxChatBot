@@ -1,48 +1,41 @@
 # Worker Checkpoint
 
 Worker: Frontend and user experience
-Branch: Unassigned
-Worktree: Unassigned
+
+Branch: feat/frontend
+
+Worktree: .worktrees/frontend
+
 Last updated: 2026-12-30
-Current task: Unassigned
-Current status: PENDING
+
+Current task: UX-101
+
+Current status: REVIEW
 
 ## Completed work
 
-No tasks completed.
-
-## Current implementation
-
-No implementation assigned. Provisional scope covers chat and conversation history.
+- UX-101 Stage 1 frontend is ready for lead review. It provides Supabase sign-in and signup screens, conversation listing and creation, turn submission and history, a responsive workspace, and an expandable context drawer.
+- The resume library and attachment controls expose the dependency on Stage 2. Sources render from shared message citations when present.
 
 ## Technical decisions
 
-Approved file ownership and interfaces are pending Phase 0.
+- The chat fetch wrapper uses same-origin paths and the active Supabase bearer token. It decodes server responses with shared Zod schemas.
+- Conversation history and message requests are cancellable. Failed turn submission keeps the draft for retry.
 
 ## Verification
 
-No worker commands, tests, type checks, or builds have run.
+- Passed npm type checking, lint, Vitest (6 checks across 2 files), and production build.
+- Passed headless Chromium fixture checks at desktop and mobile sizes for sign-up screen, sign-in, existing history, new conversation, sending a turn, sidebar collapse, resume drawer, and Escape dismissal. The fixture used no live credentials.
+- The lead owns managed Supabase and integrated API verification.
 
 ## Git state
 
-No worker commits, working changes, or pending merges.
+Foundation: 0906ebd. Review the worker branch tip for the Stage 1 implementation.
 
-## Blockers
+## Blockers and dependencies
 
-Phase 0 is awaiting the sources listed in [ISS-001](../ISSUES.md#iss-001).
+None for frontend review. Live Supabase auth and integrated conversation routes remain Stage 1 gate checks.
 
-## Dependencies
+## Next work
 
-FND-004 and task-specific prerequisites in [the registry](../TASKS.md).
-
-## Remaining tasks
-
-UX-101, UX-201. Acceptance criteria are tracked in the registry and will be reconciled with the approved specification.
-
-## Exact continuation instructions
-
-After Phase 0, read the repository's AGENTS.md and the approved Architecture, Contracts, and Tasks documents. Inspect the assigned worktree with `git status --short --branch`. Open the files assigned by the lead, confirm dependencies for the first ready task, then run the verification commands recorded for it.
-
-## Warnings
-
-Coordinate shared schema, contract, and package changes through the lead. Keep secrets and private resume data out of checkpoints and verification logs.
+UX-201 connects citations, uploads, explicit job search, and result cards to the Stage 2 APIs. The Stage 3 dashboard is tracked separately.
