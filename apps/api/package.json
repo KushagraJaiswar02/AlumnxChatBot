@@ -1,0 +1,23 @@
+{
+  "name": "@alumnx/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build -w @alumnx/shared && tsx watch src/server.ts",
+    "build": "tsc -b",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@alumnx/shared": "*",
+    "@google/genai": "^1.34.0",
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "@qdrant/js-client-rest": "^1.16.0",
+    "@supabase/supabase-js": "^2.90.0",
+    "express": "^5.2.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0"
+  }
+}

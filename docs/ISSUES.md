@@ -2,10 +2,18 @@
 
 ## ISS-001
 
-**Status** BLOCKED
+**Status** PARTIALLY RESOLVED
 
-**Impact** The lead cannot verify the architecture-dependent Phase 0 foundation. Worker initialization depends on that gate.
+The user confirmed the Participant Guide is authoritative for official requirements and authorized Phase 0 immediately using the finalized stack and approved design. The six diagrams and implementation specification are archived in the repository. The named `Alumnx-System-Architecture-v1.md` has not been located. Reconcile it with the existing design when it becomes available.
 
-**Evidence** The attachment contains execution instructions. Local workspace and project searches and connected Drive discovery surfaced the Participant Guide. The master specification, approved architecture and diagrams, and exact problem statement were not located. The target repository is available. Its initial commit contained only the README, so the missing sources could not be recovered from its tracked files.
+## ISS-002
 
-**Resolution** Obtain the approved source files or their accessible links.
+**Status** OPEN
+
+Docker Desktop's Linux engine was unavailable. The migration was validated in an isolated PostgreSQL 18.6 instance with minimal Supabase auth/storage schema fixtures. Verify managed Supabase Auth and Storage behavior against a configured Supabase environment before closing Stage 1 or marking the associated integrations verified.
+
+## ISS-003
+
+**Status** OPEN
+
+No Alumnx integration credentials were available in the process environment. Authorized MCP tool input/output schemas, live search, Gemini output and embedding behavior, Qdrant retrieval, and managed Supabase require environment setup. Keep credential values out of shared state and the repository.
