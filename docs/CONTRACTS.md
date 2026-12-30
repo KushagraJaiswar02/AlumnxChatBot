@@ -4,20 +4,28 @@ The public liveness endpoint is `GET /api/health`. It returns `{ "status": "ok" 
 
 Shared Zod schemas live in `packages/shared/src/index.ts`. The feature routes below are the integration contract. They are implemented in their assigned stages.
 
-| Method and path                          | Input                                    | Success payload            | Stage |
-| ---------------------------------------- | ---------------------------------------- | -------------------------- | ----- |
-| GET /api/me                              | Supabase bearer token                    | profile                    | 1     |
-| PATCH /api/me                            | displayName, nullable                    | profile                    | 1     |
-| POST /api/admin/staff/invitations        | ADMIN, email                             | invited staff profile      | 1     |
-| GET /api/conversations                   | Authenticated owner                      | conversation[]             | 1     |
-| POST /api/conversations                  | createConversation                       | conversation               | 1     |
-| GET /api/conversations/:id/messages      | conversation ID                          | message[]                  | 1     |
-| POST /api/conversations/:id/messages     | sendMessage                              | message[] for the new turn | 1–2   |
-| GET /api/resumes                         | Authenticated owner                      | resume[]                   | 2     |
-| POST /api/conversations/:id/resumes      | multipart field `file`                   | resume                     | 2     |
-| POST /api/conversations/:id/job-searches | findJobs                                 | jobSearch                  | 2     |
-| PUT /api/messages/:id/feedback           | submitFeedback                           | feedback rating            | 3     |
-| GET /api/analytics/overview              | Inclusive dateFilter in UTC, staff/admin | analytics                  | 3     |
+| Method and path                              | Input                     | Success payload                                  | Access                    |
+| -------------------------------------------- | ------------------------- | ------------------------------------------------ | ------------------------- |
+| GET /api/me                                  |                           | profile                                          | Any active account        |
+| PATCH /api/me                                | displayName, nullable     | profile                                          | Any active account        |
+| GET /api/conversations                       |                           | conversation[]                                   | Owner                     |
+| POST /api/conversations                      | createConversation        | 201 conversation                                 | Owner                     |
+| GET /api/conversations/:id/messages          |                           | message[] including saved feedback               | Owner                     |
+| POST /api/conversations/:id/messages         | sendMessage               | 201 message[] for the new turn                   | Owner                     |
+| GET /api/conversations/:id/usage             |                           | conversationUsage                                | Owner                     |
+| GET /api/resumes                             |                           | resume[], newest first                           | Owner                     |
+| POST /api/conversations/:id/resumes          | multipart field `file`    | 201 resume                                       | Owner                     |
+| POST /api/conversations/:id/job-searches     | findJobs                  | 201 jobSearch, ranked                            | Owner                     |
+| GET /api/conversations/:id/job-searches      |                           | jobSearch[], newest first, at most 5             | Owner                     |
+| PUT /api/messages/:id/feedback               | submitFeedback            | submitFeedback                                   | Owner, assistant messages |
+| GET /api/analytics/overview?from&to          | dateFilter, inclusive UTC | analytics                                        | STAFF, ADMIN              |
+| GET /api/analytics/usage?from&to&by          | usageBreakdownQuery       | usageBreakdown                                   | STAFF, ADMIN              |
+| GET /api/admin/accounts                      |                           | managedAccount[]                                 | STAFF, ADMIN              |
+| POST /api/admin/accounts/:id/recommendations | recommendModeration       | 201 `{ "recorded": true }`                       | STAFF, ADMIN              |
+| PATCH /api/admin/accounts/:id/status         | changeAccountStatus       | managedAccount                                   | ADMIN                     |
+| POST /api/admin/staff/invitations            | email                     | 201 profile                                      | ADMIN                     |
+| GET /api/admin/moderation                    |                           | auditEntry[], recommendations and status changes | STAFF, ADMIN              |
+| GET /api/admin/audit                         |                           | auditEntry[], newest 200                         | ADMIN                     |
 
 Feature handlers validate inputs and authorize the request. Invalid input is 400, missing or invalid authentication is 401, inactive accounts or disallowed roles are 403, and inaccessible user-owned IDs are 404. Login and registration use Supabase Auth. Privileged mutations and analytics run through the API. The frontend uses the same origin in production and Vite's API proxy in development.
 

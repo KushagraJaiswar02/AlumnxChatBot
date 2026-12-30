@@ -33,6 +33,9 @@ export const sendMessage = z.strictObject({
   jobIds: z.array(id).max(10).optional(),
 });
 
+export const feedbackRating = z.enum(["HAPPY", "NEUTRAL", "NOT_HAPPY"]);
+export const submitFeedback = z.strictObject({ rating: feedbackRating });
+
 export const citation = z.object({
   chunkId: z.string().min(1),
   headingPath: z.array(shortText),
@@ -46,6 +49,7 @@ export const message = z.object({
   author: z.enum(["USER", "ASSISTANT"]),
   text: z.string().min(1),
   citations: z.array(citation),
+  feedback: feedbackRating.nullable().default(null),
   createdAt: timestamp,
 });
 
@@ -96,10 +100,13 @@ export const job = z.object({
   breakdown: z.record(z.string(), z.number().min(0).max(100).nullable()),
   label: z.enum(["STRONG_MATCH", "POSSIBLE_MATCH", "STRETCH_ROLE", "UNKNOWN"]),
 });
-export const jobSearch = z.object({ id, resumeId: id, jobs: z.array(job) });
+export const jobSearch = z.object({
+  id,
+  resumeId: id,
+  createdAt: timestamp,
+  jobs: z.array(job),
+});
 
-export const feedbackRating = z.enum(["HAPPY", "NEUTRAL", "NOT_HAPPY"]);
-export const submitFeedback = z.strictObject({ rating: feedbackRating });
 export const sentiment = z.enum(["POSITIVE", "NEUTRAL", "NEGATIVE", "UNKNOWN"]);
 export const questionCategory = z.enum([
   "COMPANY",
@@ -155,6 +162,7 @@ export const auditEvent = z.strictObject({
   actorId: id.nullable(),
   targetId: id.nullable(),
   action: shortText,
+  detail: z.string().max(500).nullable().default(null),
   success: z.boolean(),
   createdAt: timestamp,
 });
@@ -167,4 +175,50 @@ export const analytics = z.object({
   unratedResponses: count,
   inferredSentiment: z.partialRecord(sentiment, count),
   trends: z.array(z.object({ date: z.iso.date(), usage: usageTotals })),
+  performance: z.object({
+    averageMs: z.number().nonnegative().nullable(),
+    p95Ms: z.number().nonnegative().nullable(),
+    failedCalls: count,
+  }),
+  recentActivity: z.array(
+    z.object({
+      conversationId: id,
+      owner: z.string(),
+      queries: count,
+      lastActiveAt: timestamp,
+    }),
+  ),
+});
+
+export const usageBreakdownQuery = z.strictObject({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  by: z.enum(["USER", "CONVERSATION"]).default("USER"),
+});
+// Rows are ordered by total tokens, highest first, and limited to 100.
+export const usageBreakdown = z.array(
+  z.object({ id, owner: z.string(), queries: count, usage: usageTotals }),
+);
+
+export const managedAccount = profile.extend({
+  email: z.string().nullable(),
+  createdAt: timestamp,
+});
+export const changeAccountStatus = z.strictObject({
+  status: accountStatus,
+  reason: z.string().trim().min(1).max(500),
+});
+export const recommendModeration = z.strictObject({
+  action: z.enum(["SUSPEND", "RESTORE"]),
+  reason: z.string().trim().min(1).max(500),
+});
+export const auditEntry = z.object({
+  id,
+  actor: z.string().nullable(),
+  target: z.string().nullable(),
+  targetId: id.nullable(),
+  action: shortText,
+  detail: z.string().nullable(),
+  success: z.boolean(),
+  createdAt: timestamp,
 });

@@ -11,6 +11,7 @@ const environmentSchema = z.object({
   GEMINI_API_KEY: z.string().min(1).optional(),
   GEMINI_FLASH_MODEL: z.string().min(1).optional(),
   GEMINI_EMBEDDING_MODEL: z.string().min(1).optional(),
+  GEMINI_PRICING_JSON: z.string().trim().min(1).optional(),
   QDRANT_URL: z.url().optional(),
   QDRANT_API_KEY: z.string().min(1).optional(),
   QDRANT_COLLECTION: z.string().min(1).default("alumnx_knowledge"),

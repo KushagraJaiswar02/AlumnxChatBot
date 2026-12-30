@@ -1,4 +1,10 @@
-import { createConversation, id, sendMessage } from "@alumnx/shared";
+import {
+  createConversation,
+  id,
+  questionCategory,
+  sendMessage,
+} from "@alumnx/shared";
+import type { z } from "zod";
 import { Router, type Response } from "express";
 import type { Environment } from "../../config/env.js";
 import {
@@ -19,6 +25,24 @@ function localError(
   res
     .status(status)
     .json({ error: { code, message, requestId: res.locals.requestId } });
+}
+
+function classifyQuestion(
+  text: string,
+  hasJobs: boolean,
+): z.infer<typeof questionCategory> {
+  if (
+    hasJobs ||
+    /\b(job|opening|salary|compensation|job fit|hiring)\b/i.test(text)
+  )
+    return "JOB_SEARCH";
+  if (/\b(admission|enrol|enroll|fees?|pricing|eligibility)\b/i.test(text))
+    return "ADMISSIONS";
+  if (/\b(resume|résumé|cv)\b/i.test(text)) return "RESUME";
+  if (/\b(interview|career|prepare|skill gap)\b/i.test(text)) return "CAREER";
+  if (/\b(alumnx|labs|program|cohort|course|founder)\b/i.test(text))
+    return "COMPANY";
+  return "OTHER";
 }
 
 export function createConversationRouter(
@@ -79,6 +103,20 @@ export function createConversationRouter(
     res.json(messages);
   });
 
+  router.get("/:id/usage", async (req, res) => {
+    const conversationId = id.safeParse(req.params.id);
+    if (!conversationId.success) {
+      localError(res, 400, "INVALID_INPUT", "The conversation ID is invalid.");
+      return;
+    }
+    const usage = await forActor(res).usage(conversationId.data);
+    if (!usage) {
+      localError(res, 404, "NOT_FOUND", "Conversation not found.");
+      return;
+    }
+    res.json(usage);
+  });
+
   router.post("/:id/messages", async (req, res) => {
     const conversationId = id.safeParse(req.params.id);
     const body = sendMessage.safeParse(req.body);
@@ -108,11 +146,12 @@ export function createConversationRouter(
       return;
     }
 
+    const requestId = id.parse(res.locals.requestId);
     const answer = orchestrator
       ? await generateConversationAnswer(orchestrator, {
           actorId: conversationActor.parse(res.locals.actor).id,
           conversationId: conversationId.data,
-          requestId: id.parse(res.locals.requestId),
+          requestId,
           message: body.data,
           context,
         })
@@ -121,6 +160,11 @@ export function createConversationRouter(
       conversationId.data,
       body.data.text,
       answer,
+      {
+        requestId,
+        category: classifyQuestion(body.data.text, !!body.data.jobIds?.length),
+        jobIds: body.data.jobIds ?? [],
+      },
     );
     if (!messages) {
       localError(res, 404, "NOT_FOUND", "Conversation not found.");
