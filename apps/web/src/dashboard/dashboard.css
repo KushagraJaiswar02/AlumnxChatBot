@@ -1,0 +1,255 @@
+.dashboard {
+  --chart-1: #2a8a45;
+  --chart-2: #6a4ce2;
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 76rem);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: 1rem clamp(0.9rem, 3vw, 2rem) 3rem;
+}
+
+.dashboard-top,
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dashboard-top .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+}
+
+.dashboard h1 {
+  font:
+    400 clamp(2.2rem, 5vw, 3.3rem)/1 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+
+.dashboard h2 {
+  font:
+    400 1.5rem/1.2 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+
+.dashboard h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #e6ebdf;
+}
+
+.segmented button {
+  padding: 0.45rem 0.8rem;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+}
+
+.dashboard-section,
+.loaded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.loaded {
+  gap: 1.5rem;
+}
+
+.loaded[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+.date-filter,
+.invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.date-filter label,
+.invite-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.date-filter input,
+.invite-form input {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.invite-form label {
+  flex: 0 1 20rem;
+}
+
+.date-filter .notice,
+.invite-form .notice {
+  flex-basis: 100%;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.metric-grid > div,
+.chart-card,
+.table-card,
+.empty-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.metric-grid dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.metric-grid dd {
+  margin-top: 0.3rem;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.metric-grid + .status-note {
+  margin-top: 0.75rem;
+}
+
+.empty-card,
+.chart-empty {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chart-empty {
+  padding: 1.5rem 0;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.9rem;
+}
+
+.chart-card figcaption {
+  margin-bottom: 0.75rem;
+}
+
+.chart-card figcaption p,
+.chart-card summary {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.chart-card summary {
+  width: fit-content;
+  margin-top: 0.6rem;
+  cursor: pointer;
+}
+
+.chart-card details > div {
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.table-card {
+  padding: 0.4rem;
+}
+
+.table-card > .muted {
+  padding: 0.6rem;
+  font-size: 0.82rem;
+}
+
+.table-card small {
+  display: block;
+  color: var(--muted);
+}
+
+.sort-button {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.activity-list {
+  max-height: 18rem;
+  overflow: auto;
+  margin-top: 0.5rem;
+}
+
+.activity-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.activity-list strong {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+.activity-list span,
+.activity-list time {
+  color: var(--muted);
+}
+
+.reason-form,
+.reason-form label {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.reason-form textarea {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}

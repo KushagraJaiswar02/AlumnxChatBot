@@ -34,6 +34,22 @@ const shapes = {
   chat: (
     <path d="M20 11a8 8 0 0 1-8 8 8 8 0 0 1-3.5-.8L4 20l1.2-4A8 8 0 1 1 20 11Z" />
   ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  partial: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M8.5 12h7" />
+    </>
+  ),
+  stretch: <path d="M4 18 10 12l4 4 6-8m-5 0h5v5" />,
+  unknown: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.7 9.5a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1.8-1.1 1.8m0 2.8v.1" />
+    </>
+  ),
+  chart: <path d="M4 4v16h16M8.5 16v-4m4 4V8m4 8v-6" />,
+  back: <path d="M19 12H5m6-6-6 6 6 6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   exit: (
     <>
@@ -42,13 +58,9 @@ const shapes = {
   ),
 } satisfies Record<string, ReactNode>;
 
-export function Icon({
-  name,
-  size = 18,
-}: {
-  name: keyof typeof shapes;
-  size?: number;
-}) {
+export type IconName = keyof typeof shapes;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
     <svg
       aria-hidden="true"

@@ -1,42 +1,35 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { useEffect, useRef, useState } from "react";
+import { Composer } from "./composer";
+import { ContextDrawer, SourcesPanel, type DrawerTab } from "./context-drawer";
+import { HistoryPanel } from "./history-panel";
+import { Icon } from "./icons";
+import { JobsPanel } from "./jobs-panel";
 import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
-import { Brand, Icon } from "./icons";
-import {
-  createChatApi,
+  readableError,
+  type ChatApi,
   type ChatMessage,
   type Conversation,
+  type FeedbackRating,
 } from "./lib/chat-api";
+import { MessageList } from "./message-list";
+import { ResumePanel } from "./resume-panel";
+import { UsageReadout } from "./usage-readout";
+import { useCareer } from "./use-career";
 
 const prompts = ["What is Alumnx AI Labs?", "What programs are available?"];
-const shortDate = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
-
-function readableError(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : "The request failed. Try again.";
-}
 
 export function ChatWorkspace({
+  api,
   session,
   client,
+  showDashboard,
 }: {
+  api: ChatApi;
   session: Session;
   client: SupabaseClient;
+  showDashboard: boolean;
 }) {
-  const api = useMemo(
-    () => createChatApi(session.access_token),
-    [session.access_token],
-  );
   const [history, setHistory] = useState<Conversation[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
@@ -48,14 +41,23 @@ export function ChatWorkspace({
   const [threadAttempt, setThreadAttempt] = useState(0);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const [pendingText, setPendingText] = useState("");
   const [actionError, setActionError] = useState("");
   const [desktopHistory, setDesktopHistory] = useState(true);
   const [mobileHistory, setMobileHistory] = useState(false);
-  const [drawer, setDrawer] = useState<"resumes" | "sources" | null>(null);
+  const [drawer, setDrawer] = useState<DrawerTab | null>(null);
+  const [sourceMessageId, setSourceMessageId] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const activeId = active?.id;
   const drawerOpen = drawer !== null;
+
+  const career = useCareer({
+    api,
+    conversationId: activeId,
+    ensureConversation: conversationForCareer,
+    onJobsFound: () => setDrawer("jobs"),
+  });
 
   useEffect(() => {
     if (!mobileHistory && !drawerOpen) return;
@@ -122,10 +124,11 @@ export function ChatWorkspace({
     return () => request.abort();
   }, [api, activeId, threadAttempt]);
 
+  const lastMessageId = messages.at(-1)?.id;
   useEffect(() => {
     if (viewport.current)
       viewport.current.scrollTop = viewport.current.scrollHeight;
-  }, [messages]);
+  }, [lastMessageId, pendingText]);
 
   function selectThread(thread: Conversation) {
     setMobileHistory(false);
@@ -136,6 +139,8 @@ export function ChatWorkspace({
     setThreadError("");
     setActionError("");
     setDraft("");
+    setSourceMessageId(null);
+    career.clearAttached();
   }
 
   async function newThread() {
@@ -152,26 +157,43 @@ export function ChatWorkspace({
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function ensureConversation(title: string) {
+    if (active) return active;
+    const thread = await api.newConversation(title);
+    setActive(thread);
+    setHistory((previous) => [thread, ...previous]);
+    return thread;
+  }
+
+  async function conversationForCareer() {
+    if (active) return active.id;
+    setPending(true);
+    try {
+      return (await ensureConversation("Resume and job search")).id;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function submit() {
     const text = draft.trim();
     if (pending || threadLoading || threadError || !text) return;
     setPending(true);
+    setPendingText(text);
+    setDraft("");
     setActionError("");
     try {
-      const thread = active ?? (await api.newConversation(text.slice(0, 80)));
-      if (!active) {
-        setActive(thread);
-        setHistory((previous) => [thread, ...previous]);
-      }
-
-      const turn = await api.send(thread.id, text);
+      const thread = await ensureConversation(text.slice(0, 80));
+      const turn = await api.send(
+        thread.id,
+        text,
+        career.attached.map((job) => job.id),
+      );
       setMessages((previous) => [
         ...new Map(
           [...previous, ...turn].map((entry) => [entry.id, entry]),
         ).values(),
       ]);
-      setDraft("");
       const updated = {
         ...thread,
         updatedAt: turn.at(-1)?.createdAt ?? thread.updatedAt,
@@ -183,9 +205,20 @@ export function ChatWorkspace({
       ]);
     } catch (error) {
       setActionError(readableError(error));
+      setDraft(text);
     } finally {
       setPending(false);
+      setPendingText("");
     }
+  }
+
+  async function rate(messageId: string, rating: FeedbackRating) {
+    const saved = await api.rate(messageId, rating);
+    setMessages((previous) =>
+      previous.map((entry) =>
+        entry.id === messageId ? { ...entry, feedback: saved.rating } : entry,
+      ),
+    );
   }
 
   async function signOut() {
@@ -197,33 +230,22 @@ export function ChatWorkspace({
     }
   }
 
-  function keyboardSubmit(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
-    }
+  function showSources(messageId: string | null) {
+    setSourceMessageId(messageId);
+    setDrawer("sources");
   }
 
-  const sources = [
-    ...new Map(
-      messages
-        .flatMap((entry) => entry.citations)
-        .map((entry) => [entry.chunkId, entry]),
-    ).values(),
-  ];
-  const email = session.user.email;
-  const initials = (email?.split("@")[0]?.slice(0, 2) || "AI").toUpperCase();
+  const sources = messages
+    .filter((entry) => !sourceMessageId || entry.id === sourceMessageId)
+    .flatMap((entry) => entry.citations);
+  const searches = career.searches.data ?? [];
 
   return (
     <main
       className="workspace"
       data-desktop-history={desktopHistory}
       data-mobile-history={mobileHistory}
-      data-drawer={!!drawer}
+      data-drawer={drawerOpen}
     >
       {mobileHistory && (
         <button
@@ -232,93 +254,28 @@ export function ChatWorkspace({
           onClick={() => setMobileHistory(false)}
         />
       )}
-      <aside
-        id="conversation-history"
-        className="history-panel"
-        aria-label="Conversation history"
-      >
-        <div className="history-top">
-          <Brand />
-          <button
-            className="icon-button mobile-close"
-            aria-label="Close history"
-            onClick={() => setMobileHistory(false)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-        <button
-          className="new-button"
-          onClick={() => void newThread()}
-          disabled={pending}
-        >
-          <Icon name="plus" />
-          New conversation
-        </button>
-        <h2 className="pane-caption">Conversations</h2>
-        <nav className="history-list" aria-label="Conversations">
-          {historyLoading && (
-            <p className="pane-note" role="status">
-              Loading history…
-            </p>
-          )}
-          {historyError && (
-            <div className="pane-note" role="alert">
-              <p>{historyError}</p>
-              <button
-                className="text-button"
-                onClick={() => {
-                  setHistoryLoading(true);
-                  setHistoryError("");
-                  setHistoryAttempt((value) => value + 1);
-                }}
-              >
-                Retry
-              </button>
-            </div>
-          )}
-          {!historyLoading && !historyError && history.length === 0 && (
-            <p className="pane-note">No conversations yet.</p>
-          )}
-          {history.map((thread) => (
-            <button
-              className="history-item"
-              key={thread.id}
-              onClick={() => selectThread(thread)}
-              disabled={pending}
-              aria-current={thread.id === activeId ? "true" : undefined}
-            >
-              <Icon name="chat" size={15} />
-              <span>{thread.title}</span>
-              <time dateTime={thread.updatedAt}>
-                {shortDate.format(new Date(thread.updatedAt))}
-              </time>
-            </button>
-          ))}
-        </nav>
-        <button
-          className="library-button"
-          onClick={() => {
-            setDrawer("resumes");
-            setMobileHistory(false);
-          }}
-        >
-          <Icon name="note" />
-          Resume library
-        </button>
-        <div className="account">
-          <span className="avatar">{initials}</span>
-          <span title={email}>{email ?? "Signed in"}</span>
-          <button
-            className="icon-button"
-            aria-label="Sign out"
-            title="Sign out"
-            onClick={() => void signOut()}
-          >
-            <Icon name="exit" size={17} />
-          </button>
-        </div>
-      </aside>
+      <HistoryPanel
+        history={history}
+        loading={historyLoading}
+        error={historyError}
+        activeId={activeId}
+        busy={pending}
+        email={session.user.email}
+        showDashboard={showDashboard}
+        onRetry={() => {
+          setHistoryLoading(true);
+          setHistoryError("");
+          setHistoryAttempt((value) => value + 1);
+        }}
+        onClose={() => setMobileHistory(false)}
+        onNew={() => void newThread()}
+        onSelect={selectThread}
+        onOpenResumes={() => {
+          setDrawer("resumes");
+          setMobileHistory(false);
+        }}
+        onSignOut={() => void signOut()}
+      />
 
       <section className="chat-pane" aria-label="Chat">
         <header className="chat-header">
@@ -345,11 +302,11 @@ export function ChatWorkspace({
           </div>
           <button
             className="icon-button"
-            aria-label={drawer ? "Hide context" : "Show context"}
+            aria-label={drawerOpen ? "Hide context" : "Show context"}
             aria-controls="chat-context"
-            aria-expanded={!!drawer}
+            aria-expanded={drawerOpen}
             title="Context"
-            onClick={() => setDrawer(drawer ? null : "sources")}
+            onClick={() => (drawerOpen ? setDrawer(null) : showSources(null))}
           >
             <Icon name="context" />
           </button>
@@ -375,60 +332,25 @@ export function ChatWorkspace({
               </button>
             </div>
           )}
-          {!threadLoading && !threadError && messages.length === 0 && (
-            <div className="welcome">
-              <span className="intro-icon">
-                <Icon name="brand" size={31} />
-              </span>
-              <h2>What’s on your mind?</h2>
-              <p>Ask a question about Alumnx AI Labs or its programs.</p>
-              <div className="quick-prompts">
-                {prompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    disabled={pending}
-                    onClick={() => {
-                      setDraft(prompt);
-                      input.current?.focus();
-                    }}
-                  >
-                    <span>{prompt}</span>
-                    <Icon name="open" size={15} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {messages.length > 0 && (
-            <ol
-              className="message-list"
-              aria-label="Messages"
-              aria-live="polite"
-            >
-              {messages.map((entry) => (
-                <li
-                  className="turn"
-                  data-assistant={entry.author === "ASSISTANT"}
-                  key={entry.id}
-                >
-                  {entry.author === "ASSISTANT" && <Brand short />}
-                  <div className="turn-content">
-                    <span className="turn-label">
-                      {entry.author === "ASSISTANT" ? "Alumnx AI" : "You"}
-                    </span>
-                    <p>{entry.text}</p>
-                    {entry.citations.length > 0 && (
-                      <button
-                        className="text-button"
-                        onClick={() => setDrawer("sources")}
-                      >
-                        View sources
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
+          {!threadLoading &&
+            !threadError &&
+            messages.length === 0 &&
+            !pendingText && (
+              <Welcome
+                disabled={pending}
+                onPrompt={(prompt) => {
+                  setDraft(prompt);
+                  input.current?.focus();
+                }}
+              />
+            )}
+          {(messages.length > 0 || pendingText) && (
+            <MessageList
+              messages={messages}
+              pendingText={pendingText}
+              onShowSources={showSources}
+              onRate={rate}
+            />
           )}
         </div>
         <div className="composer-wrap">
@@ -437,113 +359,87 @@ export function ChatWorkspace({
               {actionError}
             </p>
           )}
-          {pending && (
+          {pending && !pendingText && (
             <p className="composer-status" role="status">
-              Saving to your workspace…
+              Starting a conversation…
             </p>
           )}
-          <form className="composer" onSubmit={(event) => void submit(event)}>
-            <textarea
-              ref={input}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={keyboardSubmit}
-              aria-label="Message"
-              placeholder="Ask about Alumnx AI…"
-              rows={2}
-              maxLength={8000}
-              disabled={pending}
+          <Composer
+            input={input}
+            draft={draft}
+            attached={career.attached}
+            pending={pending}
+            blocked={threadLoading || !!threadError}
+            onDraft={setDraft}
+            onDetach={career.toggleAttached}
+            onOpenResumes={() => setDrawer("resumes")}
+            onSubmit={() => void submit()}
+          />
+          {activeId && (
+            <UsageReadout
+              key={activeId}
+              api={api}
+              conversationId={activeId}
+              activity={[
+                lastMessageId,
+                searches[0]?.id,
+                career.resumes.data?.[0]?.id,
+              ].join()}
             />
-            <div className="composer-actions">
-              <button
-                className="icon-button"
-                type="button"
-                title="Attach a resume"
-                aria-label="Attach a resume"
-                onClick={() => setDrawer("resumes")}
-              >
-                <Icon name="attach" size={18} />
-              </button>
-              <button
-                className="send-button"
-                type="submit"
-                title="Send message"
-                aria-label="Send message"
-                disabled={
-                  pending || threadLoading || !!threadError || !draft.trim()
-                }
-              >
-                <Icon name="send" size={19} />
-              </button>
-            </div>
-          </form>
+          )}
         </div>
       </section>
 
       {drawer && (
-        <>
-          <button
-            className="scrim context-scrim"
-            aria-label="Close context"
-            onClick={() => setDrawer(null)}
-          />
-          <aside
-            id="chat-context"
-            className="context-panel"
-            aria-label="Conversation context"
-          >
-            <header className="context-head">
-              <h2>Context</h2>
-              <button
-                className="icon-button"
-                aria-label="Close context"
-                onClick={() => setDrawer(null)}
-              >
-                <Icon name="close" />
-              </button>
-            </header>
-            <div className="context-tabs" aria-label="Context section">
-              <button
-                aria-pressed={drawer === "sources"}
-                onClick={() => setDrawer("sources")}
-              >
-                Sources
-              </button>
-              <button
-                aria-pressed={drawer === "resumes"}
-                onClick={() => setDrawer("resumes")}
-              >
-                Resumes
-              </button>
-            </div>
-            {drawer === "resumes" ? (
-              <div className="context-empty">
-                <Icon name="note" size={26} />
-                <h3>Resume library</h3>
-                <p>Resume uploads and job search are not available yet.</p>
-              </div>
-            ) : sources.length === 0 ? (
-              <div className="context-empty">
-                <Icon name="note" size={26} />
-                <h3>No sources yet</h3>
-                <p>Sources from answers appear here.</p>
-              </div>
-            ) : (
-              <ul className="source-list">
-                {sources.map((source) => (
-                  <li key={source.chunkId}>
-                    <a href={source.sourceUrl} target="_blank" rel="noreferrer">
-                      {source.headingPath.join(" / ") || "Source"}{" "}
-                      <Icon name="open" size={14} />
-                    </a>
-                    <p>{source.excerpt}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </aside>
-        </>
+        <ContextDrawer
+          tab={drawer}
+          jobCount={searches[0]?.jobs.length ?? 0}
+          onTab={setDrawer}
+          onClose={() => setDrawer(null)}
+        >
+          {drawer === "sources" && (
+            <SourcesPanel
+              sources={sources}
+              forOneAnswer={sourceMessageId !== null}
+              onShowAll={() => setSourceMessageId(null)}
+            />
+          )}
+          {drawer === "resumes" && (
+            <ResumePanel career={career} busy={pending || threadLoading} />
+          )}
+          {drawer === "jobs" && <JobsPanel career={career} />}
+        </ContextDrawer>
       )}
     </main>
+  );
+}
+
+function Welcome({
+  disabled,
+  onPrompt,
+}: {
+  disabled: boolean;
+  onPrompt: (prompt: string) => void;
+}) {
+  return (
+    <div className="welcome">
+      <span className="intro-icon">
+        <Icon name="brand" size={31} />
+      </span>
+      <h2>What’s on your mind?</h2>
+      <p>Ask a question about Alumnx AI Labs or its programs.</p>
+      <div className="quick-prompts">
+        {prompts.map((prompt) => (
+          <button
+            key={prompt}
+            disabled={disabled}
+            onClick={() => onPrompt(prompt)}
+          >
+            <span>{prompt}</span>
+            <Icon name="open" size={15} />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

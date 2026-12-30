@@ -1,16 +1,27 @@
 # Progress
 
-Phase 0 and Stage 1 passed local verification. Stage 2 is ready.
+Phase 0 and Stages 1 to 4 are complete against local Supabase with the real Gemini, Qdrant and Alumnx Jobs services. Stages 5 and 6 are partly done. Nothing has been deployed.
 
-- Established the requested project-state files in AlumnxChatBot at `6ae05f4`.
-- Reviewed the latest implementation specification, Participant Guide, knowledge base, and all six numbered architecture diagrams. Preserved the specification and diagrams in the repository and recorded the finalized stack.
-- Refined the task registry through Stage 6 and defined the sequential Phase 0 gates and provisional worker ownership.
-- Verified Node.js 24.22.0, npm 12.2.1, and PostgreSQL client 18.6 are installed. Docker CLI is installed and the Docker Desktop Linux engine was unavailable when checked. No relevant integration environment variable names were present in the process environment. Live service configuration was not verified.
-- The user confirmed the Participant Guide as authoritative and authorized Phase 0. The named architecture Markdown remains unavailable. See [ISS-001](ISSUES.md#iss-001).
-- Initialized the React, Express, and shared TypeScript workspaces. Verified npm lint, formatting, type checking, all three Vitest API checks, and production builds. Started Vite and Express and verified liveness through the Vite proxy. Applied the migration and passed ownership, role and suspension assertions in isolated PostgreSQL with Supabase schema fixtures. Managed service verification is pending.
+## Verification on 2026-12-30
 
-## Stage 1
+- Type check, lint and production build pass. All 80 Vitest tests pass. `npm audit --omit=dev` reports no vulnerabilities.
+- `verify:live` passes for knowledge, career and platform.
+- Row-level security assertions pass with all migrations applied. Server functions are closed to browser roles.
+- Checked in a browser: sign-in, resume upload, job search and attaching jobs on the development server, then a cited answer, rating, sources and the dashboard on the production build. Dashboard and chat were also checked at mobile width with no overflow or console errors.
 
-- Integrated four worker packages covering auth and platform controls, owner-scoped persistence, the responsive chat workspace, and the resume and MCP boundaries.
-- Ran the Stage 1 smoke script with real local Supabase Auth and PostgreSQL. Registration, password login, client role tampering rejection, conversation persistence, cross-account isolation, API permission enforcement, and suspension passed. The frontend worker separately verified desktop and mobile interactions in Chromium fixtures.
-- Verified configured Gemini generation and embedding model metadata, Qdrant reachability and authorized MCP tool input schemas using read-only probes. Hosted Supabase Auth was reachable. Hosted application migrations have not been applied.
+## Measurements
+
+Small samples from one machine on the free tier.
+
+| Operation                    | Typical | Slowest seen in a passing run |
+| ---------------------------- | ------- | ----------------------------- |
+| Grounded answer              | 4.0 s   | 8.7 s                         |
+| Job-specific answer          | 1.7 s   | 1.7 s                         |
+| Resume upload to profile     | 1.5 s   | 3 s in the browser            |
+| Job search with descriptions | 2.0 s   | 2.0 s                         |
+
+A cited answer in the browser check used 3,442 tokens at an estimated $0.0013.
+
+## Not verified
+
+Hosted migrations, email delivery, staff invitation and password reset links, the staff view in a browser, moderation dialogs submitted from the browser, and sending a job-specific question from the browser. The API paths for moderation and job questions pass in the live checks.

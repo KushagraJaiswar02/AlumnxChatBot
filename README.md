@@ -1,34 +1,31 @@
-# AlumnxChatBot
+# Alumnx AI
 
-An Alumnx AI Labs web assistant for knowledge chat, resume-based job recommendations, and conversation analytics.
+A web assistant for Alumnx AI Labs. It answers questions from the official knowledge base with citations, matches resumes to jobs on the Alumnx board, and gives staff usage, feedback and moderation tools.
 
-## Phase 0 development
+## Setup
 
-Use Node.js 24 and npm. Install dependencies with:
+You need Node.js 24, a Supabase project, a Qdrant cluster, a Gemini API key and the Alumnx Jobs MCP URL.
 
-```sh
-npm ci
-```
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env` and fill it in. Only `VITE_` values reach the browser.
+3. Apply every file in `supabase/migrations` in order. See [deployment](docs/DEPLOYMENT.md).
+4. Load the knowledge base with `npm run ingest`. It is safe to repeat. A changed document becomes a new version that goes live only after validation.
+5. Run `npm run dev:api` and `npm run dev:web` in separate terminals, then open `http://localhost:5173`.
 
-Run the API and web app in separate terminals:
+## Checks
 
-```sh
-npm run dev:api
-npm run dev:web
-```
+| Command                                                     | What it covers                                                          |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `npm run typecheck`, `npm run lint`, `npm run format:check` | Static checks                                                           |
+| `npm test`                                                  | Unit and HTTP tests with fixtures, no credentials needed                |
+| `npm run build`                                             | Production build                                                        |
+| `npm run verify:live -- knowledge`                          | Real grounded answers, fallbacks, partial answers and prompt injection  |
+| `npm run verify:live -- career`                             | Real resume extraction, job search, ranking and account isolation       |
+| `npm run verify:live -- platform`                           | Follow-ups, feedback, sentiment, analytics, roles, suspension and audit |
+| `psql -X -v ON_ERROR_STOP=1 -f tests/foundation-rls.sql`    | Row-level security. Rolls back its own records                          |
 
-The default API liveness endpoint is `http://127.0.0.1:3001/api/health`. The web app uses Vite's local API proxy. The Phase 0 shell and liveness endpoint run without service credentials.
+The live checks refuse to run unless `SUPABASE_URL` is local. They use the configured Gemini, Qdrant and MCP services and delete the accounts they create. Leave a minute between parts on the Gemini free tier.
 
-Copy `.env.example` to `.env` for feature development. Use browser-safe credentials only in variables prefixed `VITE_`. Set the server-only Supabase, Gemini, Qdrant, and Alumnx MCP values for their respective feature tests. Apply the checked-in migration to a disposable Supabase database before testing authentication or persistence.
+## Documentation
 
-```sh
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
-npm run build
-```
-
-Run `psql -X -v ON_ERROR_STOP=1 -f tests/foundation-rls.sql` against the migrated test database while connected as its migration administrator. The check creates synthetic records inside a transaction and rolls it back.
-
-See the [handoff](docs/HANDOFF.md), [architecture](docs/ARCHITECTURE.md), and [task registry](docs/TASKS.md).
+[Architecture](docs/ARCHITECTURE.md), [API contracts](docs/CONTRACTS.md), [deployment and troubleshooting](docs/DEPLOYMENT.md), [demo walkthrough](docs/DEMO.md), [decisions](docs/DECISIONS.md), [known issues](docs/ISSUES.md), [tasks](docs/TASKS.md), [handoff](docs/HANDOFF.md).

@@ -1,4 +1,20 @@
 @import "tailwindcss";
+@import "./career.css";
+
+@theme inline {
+  --font-serif: Georgia, serif;
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: #ffffff;
+  --color-primary: var(--green);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e6ebdf;
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: #9b3524;
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--line);
+}
 
 :root {
   font-family: "Geist", "Segoe UI", sans-serif;
@@ -29,6 +45,8 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+select:focus-visible,
+summary:focus-visible,
 textarea:focus-visible {
   outline: 2px solid #476b42;
   outline-offset: 3px;
@@ -618,7 +636,6 @@ textarea:focus-visible {
 }
 
 .source-list {
-  overflow: auto;
   padding: 0 1rem 1rem;
 }
 

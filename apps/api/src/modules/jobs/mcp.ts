@@ -1,6 +1,14 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  ErrorCode,
+  McpError,
+  type Tool,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Environment } from "../../config/env.js";
 
@@ -52,6 +60,37 @@ export async function discoverJobsSearchTools(
   throw new Error("Alumnx Jobs tool discovery exceeded its page limit.");
 }
 
+function isTransient(error: unknown) {
+  if (error instanceof McpError) return error.code === ErrorCode.RequestTimeout;
+  if (error instanceof StreamableHTTPError) {
+    const code = error.code;
+    return code === 429 || (code !== undefined && code >= 500 && code <= 599);
+  }
+  return false;
+}
+
+export async function runJobsSearch(
+  client: Pick<Client, "callTool">,
+  request: z.infer<typeof jobsSearchRequest>,
+) {
+  const parsed = jobsSearchRequest.safeParse(request);
+  if (!parsed.success) throw new Error("Invalid Alumnx Jobs search.");
+  const attempt = () =>
+    client.callTool(parsed.data, undefined, { timeout: 12_000 });
+  const result = await attempt()
+    .catch(async (error: unknown) => {
+      if (!isTransient(error)) throw error;
+      await wait(200);
+      return attempt();
+    })
+    .catch(() => null);
+  // Provider errors may contain the private endpoint, so only a generic message leaves this module.
+  if (!result) throw new Error("Alumnx Jobs search is unavailable.");
+  if (result.isError)
+    throw new Error("Alumnx Jobs could not complete this search.");
+  return result.content;
+}
+
 export async function connectJobsMcp(env: Environment) {
   const url = endpoint.safeParse(env.ALUMNX_MCP_URL);
   if (!url.success) throw new Error("Alumnx Jobs is not configured.");
@@ -69,6 +108,8 @@ export async function connectJobsMcp(env: Environment) {
 
   return {
     listSearchTools: () => discoverJobsSearchTools(client),
+    search: (request: z.infer<typeof jobsSearchRequest>) =>
+      runJobsSearch(client, request),
     close: () => client.close(),
   };
 }

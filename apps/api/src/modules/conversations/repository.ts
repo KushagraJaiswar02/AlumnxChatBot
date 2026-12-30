@@ -1,4 +1,12 @@
-import { conversation, id, message } from "@alumnx/shared";
+import {
+  conversation,
+  conversationUsage,
+  feedbackRating,
+  id,
+  message,
+  questionCategory,
+  usageTotals,
+} from "@alumnx/shared";
 import { z } from "zod";
 import {
   createAdminSupabase,
@@ -19,7 +27,10 @@ export const conversationActor = z.object({
 type ConversationActor = z.infer<typeof conversationActor>;
 
 const conversationColumns = "id,title,created_at,updated_at";
-const messageColumns = "id,conversation_id,author,body,citations,created_at";
+const messageColumns =
+  "id,conversation_id,author,body,citations,created_at,feedback(rating)";
+// PostgREST returns embedded rows as a list. New turns have no embedded feedback.
+const savedFeedback = z.array(z.object({ rating: feedbackRating })).default([]);
 const pageSize = 200;
 export const recentMessageLimit = 12;
 const contextCharacterLimit = 16000;
@@ -45,6 +56,7 @@ function toMessage(row: {
   body: unknown;
   citations: unknown;
   created_at: unknown;
+  feedback?: unknown;
 }) {
   return message.parse({
     id: row.id,
@@ -52,6 +64,7 @@ function toMessage(row: {
     author: row.author,
     text: row.body,
     citations: row.citations,
+    feedback: savedFeedback.parse(row.feedback)[0]?.rating ?? null,
     createdAt: row.created_at,
   });
 }
@@ -149,10 +162,69 @@ export function createConversationRepository(
       return { summary, recentMessages };
     },
 
+    async ownsJobs(jobIds: string[]) {
+      const { data, error } = await read
+        .from("job_results")
+        .select("id")
+        .eq("owner_id", actor.id)
+        .in("id", jobIds);
+      if (error) throw new Error("Could not load the selected jobs.");
+      return data.length === jobIds.length;
+    },
+
+    async usage(conversationId: string) {
+      if (!(await findOwned(conversationId))) return null;
+      const { data, error } = await createAdminSupabase(env).rpc(
+        "read_conversation_usage",
+        { owner: actor.id, conversation: conversationId },
+      );
+      if (error) throw new Error("Could not load usage for this conversation.");
+      const result = z
+        .array(
+          z.object({
+            message_id: id.nullable(),
+            all_calls: z.boolean(),
+            input_tokens: z.number().nullable(),
+            output_tokens: z.number().nullable(),
+            total_tokens: z.number().nullable(),
+            cost_usd: z.number().nullable(),
+            calls: z.number(),
+            missing_usage_calls: z.number(),
+          }),
+        )
+        .parse(data);
+      function totals(row: (typeof result)[number]) {
+        return usageTotals.parse({
+          inputTokens: row.input_tokens,
+          outputTokens: row.output_tokens,
+          totalTokens: row.total_tokens,
+          estimatedCostUsd: row.cost_usd,
+          calls: row.calls,
+          missingUsageCalls: row.missing_usage_calls,
+        });
+      }
+      const conversationTotal = result.find((row) => row.all_calls);
+      if (!conversationTotal)
+        throw new Error("Conversation usage total is missing.");
+      return conversationUsage.parse({
+        conversation: totals(conversationTotal),
+        queries: result.flatMap((row) =>
+          !row.all_calls && row.message_id
+            ? [{ messageId: row.message_id, usage: totals(row) }]
+            : [],
+        ),
+      });
+    },
+
     async append(
       conversationId: string,
       text: string,
       answer: ConversationAnswer | null,
+      options: {
+        requestId: string;
+        category: z.infer<typeof questionCategory>;
+        jobIds: string[];
+      },
     ) {
       const { data, error } = await createAdminSupabase(env).rpc(
         "append_conversation_turn",
@@ -160,6 +232,9 @@ export function createConversationRepository(
           owner: actor.id,
           conversation: conversationId,
           user_body: text,
+          turn_request_id: options.requestId,
+          user_intent: options.category,
+          job_ids: options.jobIds,
           assistant_body: answer?.text ?? null,
           assistant_citations: answer?.citations ?? [],
         },

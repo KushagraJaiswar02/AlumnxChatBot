@@ -41,6 +41,7 @@ export async function recordAudit(
     actor_id: event.actorId,
     target_id: event.targetId,
     action: event.action,
+    detail: event.detail,
     success: event.success,
     created_at: event.createdAt,
   });

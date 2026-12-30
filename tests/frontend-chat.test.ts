@@ -15,6 +15,7 @@ describe("chat API", () => {
         author: "USER",
         text: "Hello",
         citations: [],
+        feedback: null,
         createdAt: "2026-12-30T12:30:00Z",
       },
     ];

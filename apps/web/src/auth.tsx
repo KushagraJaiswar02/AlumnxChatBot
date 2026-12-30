@@ -43,6 +43,29 @@ export function AuthScreen({
     }
   }
 
+  async function resetPassword(form: HTMLFormElement | null) {
+    if (!client || !form) return;
+    const email = String(new FormData(form).get("email")).trim();
+    setError("");
+    setNotice("");
+    if (!email) {
+      setError("Enter your email address first.");
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await client.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+      if (result.error) setError(result.error.message);
+      else setNotice("If that account exists, a reset link is on its way.");
+    } catch {
+      setError("Could not reach the sign-in service. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <main className="auth-page">
       <section className="auth-intro">
@@ -123,6 +146,18 @@ export function AuthScreen({
                       : "Sign in"}
                   <Icon name="open" size={16} />
                 </button>
+                {!signUp && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={pending}
+                    onClick={(event) =>
+                      void resetPassword(event.currentTarget.form)
+                    }
+                  >
+                    Forgot password?
+                  </button>
+                )}
               </form>
               <div className="auth-option">
                 {signUp ? "Have an account?" : "New to Alumnx AI?"}{" "}
