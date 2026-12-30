@@ -1,3 +1,4 @@
+.worktrees/
 package-lock.json
 **/dist
 docs/IMPLEMENTATION-SPEC.md
