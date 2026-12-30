@@ -81,9 +81,9 @@ export const findJobs = z.strictObject({
 });
 export const job = z.object({
   id,
-  company: shortText,
+  company: shortText.nullable(),
   title: shortText,
-  description: z.string().min(1),
+  description: z.string().min(1).nullable(),
   location: z.string().nullable(),
   compensation: z.string().nullable(),
   sourceUrl: z.url({ protocol: /^https?$/ }).nullable(),
@@ -127,6 +127,10 @@ export const usageTotals = z.object({
   estimatedCostUsd: z.number().nonnegative().nullable(),
   calls: count,
   missingUsageCalls: count,
+});
+export const conversationUsage = z.object({
+  conversation: usageTotals,
+  queries: z.array(z.object({ messageId: id, usage: usageTotals })),
 });
 export const usageEvent = z.strictObject({
   requestId: id,
