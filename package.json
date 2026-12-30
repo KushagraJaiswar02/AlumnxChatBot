@@ -17,7 +17,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ingest": "tsx scripts/ingest-knowledge.ts",
+    "verify:live": "tsx scripts/verify-live.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

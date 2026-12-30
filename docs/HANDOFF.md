@@ -2,57 +2,53 @@
 
 ## Project objective
 
-Build an Alumnx AI Labs web chat that answers from the official knowledge base, remembers conversations, matches uploaded resumes to portal jobs, and surfaces usage, feedback, and sentiment.
+An Alumnx AI Labs web chat that answers from the official knowledge base, matches resumes to portal jobs, and reports usage, feedback and sentiment.
 
 ## Architecture and technology stack
 
-[Architecture](ARCHITECTURE.md) records the source inventory and confirmed product boundaries. The finalized stack and all six diagrams are recorded there.
+See [architecture](ARCHITECTURE.md) and [contracts](CONTRACTS.md). The stack is unchanged from the approved list.
 
 ## Overall implementation status
 
-Phase 0 and Stage 1 passed local verification. Stage 2 is ready.
+Phase 0 and Stages 1 to 4 passed. Stage 5 review and Stage 6 deployment remain. See [progress](PROGRESS.md) for evidence and measurements.
 
 ## Completed requirements
 
-FND-001 established the requested project-state documents. FND-005 integrated the scaffold into the user-created AlumnxChatBot repository. The [Participant Guide](https://docs.google.com/document/d/1A3hEAn0YzPu7wB-AS7Zqxe4izVH5P_uM_ogwtZ5ykTE/edit) was reviewed and its scope is reflected in [the task registry](TASKS.md).
+Knowledge ingestion and grounded answers, resumes and job matching, job-specific chat, usage tracking, feedback, sentiment, analytics, staff and administrator tools, and password setup for invited staff.
 
 ## Incomplete requirements
 
-Stages 2–6 remain open. Hosted application migrations are still pending. The separate architecture Markdown is still unavailable.
+Hosted migration, deployment, email link checks and the final demo. See [issues](ISSUES.md).
 
 ## Worker status
 
-| Module                                         | Checkpoint                                             | First assigned task | Status             |
-| ---------------------------------------------- | ------------------------------------------------------ | ------------------- | ------------------ |
-| Frontend and user experience                   | [Frontend](agents/frontend.md)                         | UX-101              | Stage 1 integrated |
-| Knowledge, RAG, and conversation intelligence  | [Knowledge RAG](agents/knowledge-rag.md)               | RAG-101             | Stage 1 integrated |
-| Resume analysis and jobs MCP                   | [Career intelligence](agents/career-intelligence.md)   | CAR-101             | Stage 1 integrated |
-| Authentication, platform, analytics, and admin | [Platform and analytics](agents/platform-analytics.md) | PLT-101             | Stage 1 integrated |
-
-Four Stage 1 workers operated in separate worktrees on frontend, knowledge-rag, career-intelligence, and platform-analytics branches. Accepted commits are in the task registry.
+Stage 2 and 3 frontend work was done by one worker agent. The lead did the rest. No worker is active. The checkpoints in `agents/` describe Stage 1 and are superseded by this file.
 
 ## Repository status
 
-The implementation repository is at `C:/PROJECTSPACE/WorkSpace/AlumnxChatBot`. The integration branch, `main`, tracks `origin/main`. The user-created baseline is `293d69d`. Use `git log -1 --oneline` to locate the current checkpoint and `git status --short --branch` to verify working-tree and upstream status. No worker merges are pending.
+- Integration branch: `feat/knowledge-rag-stage2` in `.worktrees/knowledge-rag-stage2`. It fast-forwards from `main` at `eef0d49` and has not been merged or pushed.
+- `main` still has uncommitted changes to the conversation repository and router and an untracked `20261230000400_turn_usage.sql`. Corrected versions are on the integration branch. The original migration cannot be applied because its grant names a function signature that does not exist. Discard those three changes before merging.
+- The other `-stage2` worktrees hold uncommitted partial work that is already included. They can be removed after the merge.
 
 ## Verification status
 
-The lead checked the project-state files, worker checkpoint sections, and relative links. Repository verification uses `git status --short --branch`, `git ls-tree -r --name-only HEAD`, and `git check-ignore .env .env.local`. The Participant Guide and official Alumnx Knowledge Base were accessible through connected Drive. Phase 0 passed type checking, lint, formatting, three API tests, production builds, direct PostgreSQL migration and RLS assertions with Supabase fixtures, and a live Vite-to-Express liveness check. Stage 1 passed 26 Vitest checks, type checking, lint, formatting, production build, worker Chromium fixture smoke and the live local Supabase signup/login, isolation, and suspension smoke. Configured Gemini model metadata, Qdrant, hosted Supabase Auth, and the two Alumnx MCP input schemas were verified.
+See [progress](PROGRESS.md).
 
 ## Important decisions
 
-The user confirmed the Participant Guide as authoritative for requirements and authorized the available baseline. See [decisions](DECISIONS.md).
+See [decisions](DECISIONS.md).
 
 ## Environment requirements
 
-The guide identifies authorized Alumnx Jobs MCP access and the official knowledge base. See the root .env.example for environment variable names and service dependencies. Keep credential values in the environment.
+Names are in `.env.example`. `GEMINI_PRICING_JSON` is new and must be copied into the existing `.env`, or costs stay unknown.
 
 ## Outstanding issues
 
-See [known issues](ISSUES.md) for architecture reconciliation and external service verification.
+See [issues](ISSUES.md).
 
 ## Immediate continuation plan
 
-1. Implement and verify Stage 2 knowledge, resume/jobs, model usage, and frontend workflows.
-2. Apply only to an authorized hosted database when preparing deployment. Use local Supabase for development verification.
-3. Advance to Stage 3 after real ingestion, grounded answers, extraction, searches, and integration acceptance checks pass.
+1. Merge the integration branch into `main`.
+2. Get approval, then apply the migrations to the hosted Supabase project and follow [deployment](DEPLOYMENT.md).
+3. Verify hosted sign-up, invitation and password reset emails.
+4. Run the [demo walkthrough](DEMO.md) on the deployed app.
