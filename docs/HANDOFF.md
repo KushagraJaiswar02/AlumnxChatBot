@@ -10,7 +10,7 @@ Build an Alumnx AI Labs web chat that answers from the official knowledge base, 
 
 ## Overall implementation status
 
-Phase 0 passed local verification. Stage 1 is ready to start.
+Phase 0 and Stage 1 passed local verification. Stage 2 is ready.
 
 ## Completed requirements
 
@@ -18,18 +18,18 @@ FND-001 established the requested project-state documents. FND-005 integrated th
 
 ## Incomplete requirements
 
-Stage 1–6 functional development and live integration verification remain open. The separate architecture Markdown is still unavailable.
+Stages 2–6 remain open. Hosted application migrations are still pending. The separate architecture Markdown is still unavailable.
 
 ## Worker status
 
-| Module                                         | Checkpoint                                             | First assigned task | Status         |
-| ---------------------------------------------- | ------------------------------------------------------ | ------------------- | -------------- |
-| Frontend and user experience                   | [Frontend](agents/frontend.md)                         | UX-101              | Ready to start |
-| Knowledge, RAG, and conversation intelligence  | [Knowledge RAG](agents/knowledge-rag.md)               | RAG-101             | Ready to start |
-| Resume analysis and jobs MCP                   | [Career intelligence](agents/career-intelligence.md)   | CAR-101             | Ready to start |
-| Authentication, platform, analytics, and admin | [Platform and analytics](agents/platform-analytics.md) | PLT-101             | Ready to start |
+| Module                                         | Checkpoint                                             | First assigned task | Status             |
+| ---------------------------------------------- | ------------------------------------------------------ | ------------------- | ------------------ |
+| Frontend and user experience                   | [Frontend](agents/frontend.md)                         | UX-101              | Stage 1 integrated |
+| Knowledge, RAG, and conversation intelligence  | [Knowledge RAG](agents/knowledge-rag.md)               | RAG-101             | Stage 1 integrated |
+| Resume analysis and jobs MCP                   | [Career intelligence](agents/career-intelligence.md)   | CAR-101             | Stage 1 integrated |
+| Authentication, platform, analytics, and admin | [Platform and analytics](agents/platform-analytics.md) | PLT-101             | Stage 1 integrated |
 
-No workers have started. Branches, worktrees, commits, and completed worker tasks are unassigned.
+Four Stage 1 workers operated in separate worktrees on frontend, knowledge-rag, career-intelligence, and platform-analytics branches. Accepted commits are in the task registry.
 
 ## Repository status
 
@@ -37,7 +37,7 @@ The implementation repository is at `C:/PROJECTSPACE/WorkSpace/AlumnxChatBot`. T
 
 ## Verification status
 
-The lead checked the project-state files, worker checkpoint sections, and relative links. Repository verification uses `git status --short --branch`, `git ls-tree -r --name-only HEAD`, and `git check-ignore .env .env.local`. The Participant Guide and official Alumnx Knowledge Base were accessible through connected Drive. Phase 0 passed type checking, lint, formatting, three API tests, production builds, direct PostgreSQL migration and RLS assertions with Supabase fixtures, and a live Vite-to-Express liveness check. Hosted service checks are pending.
+The lead checked the project-state files, worker checkpoint sections, and relative links. Repository verification uses `git status --short --branch`, `git ls-tree -r --name-only HEAD`, and `git check-ignore .env .env.local`. The Participant Guide and official Alumnx Knowledge Base were accessible through connected Drive. Phase 0 passed type checking, lint, formatting, three API tests, production builds, direct PostgreSQL migration and RLS assertions with Supabase fixtures, and a live Vite-to-Express liveness check. Stage 1 passed 26 Vitest checks, type checking, lint, formatting, production build, worker Chromium fixture smoke and the live local Supabase signup/login, isolation, and suspension smoke. Configured Gemini model metadata, Qdrant, hosted Supabase Auth, and the two Alumnx MCP input schemas were verified.
 
 ## Important decisions
 
@@ -53,6 +53,6 @@ See [known issues](ISSUES.md) for architecture reconciliation and external servi
 
 ## Immediate continuation plan
 
-1. Start PLT-101, RAG-101, CAR-101, and UX-101 from the same foundation, respecting available agent slots.
-2. Integrate the approved worker changes and run the Stage 1 tests.
-3. Verify managed Supabase and live MCP tool descriptors when configured.
+1. Implement and verify Stage 2 knowledge, resume/jobs, model usage, and frontend workflows.
+2. Apply only to an authorized hosted database when preparing deployment. Use local Supabase for development verification.
+3. Advance to Stage 3 after real ingestion, grounded answers, extraction, searches, and integration acceptance checks pass.

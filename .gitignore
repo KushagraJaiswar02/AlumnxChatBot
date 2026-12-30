@@ -6,3 +6,5 @@ dist/
 coverage/
 *.tsbuildinfo
 .worktrees/
+supabase/.temp/
+supabase/.branches/

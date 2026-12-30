@@ -1,8 +1,9 @@
 import { createApp } from "./app.js";
 import { readEnvironment } from "./config/env.js";
 
-const { PORT, HOST } = readEnvironment();
-createApp((event) => console.info(JSON.stringify(event))).listen(
+const environment = readEnvironment();
+const { PORT, HOST } = environment;
+createApp((event) => console.info(JSON.stringify(event)), environment).listen(
   PORT,
   HOST,
   () => {

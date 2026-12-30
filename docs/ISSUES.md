@@ -8,12 +8,12 @@ The user confirmed the Participant Guide is authoritative for official requireme
 
 ## ISS-002
 
-**Status** OPEN
+**Status** OPEN FOR HOSTED DEPLOYMENT
 
-Docker Desktop's Linux engine was unavailable. The migration was validated in an isolated PostgreSQL 18.6 instance with minimal Supabase auth/storage schema fixtures. Verify managed Supabase Auth and Storage behavior against a configured Supabase environment before closing Stage 1 or marking the associated integrations verified.
+Local Supabase is healthy. Both migrations are applied and live local signup, password login, conversation persistence, role checks, and suspension passed. The configured hosted Supabase Auth endpoint was reachable, and the application schema endpoint returned 404. Apply migrations to the authorized hosted target as part of deployment.
 
 ## ISS-003
 
-**Status** OPEN
+**Status** OPEN FOR STAGE 2 WORKFLOWS
 
-No Alumnx integration credentials were available in the process environment. Authorized MCP tool input/output schemas, live search, Gemini output and embedding behavior, Qdrant retrieval, and managed Supabase require environment setup. Keep credential values out of shared state and the repository.
+The ignored environment file is configured. Gemini generation and embedding model metadata, Qdrant connectivity, and both authorized MCP search descriptors were verified. The configured Qdrant knowledge collection did not exist at the time of the connectivity check. Real ingestion, grounded answers, resume processing, and job search are Stage 2 acceptance checks.

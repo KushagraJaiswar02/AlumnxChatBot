@@ -7,6 +7,8 @@ Shared Zod schemas live in `packages/shared/src/index.ts`. The feature routes be
 | Method and path                          | Input                                    | Success payload            | Stage |
 | ---------------------------------------- | ---------------------------------------- | -------------------------- | ----- |
 | GET /api/me                              | Supabase bearer token                    | profile                    | 1     |
+| PATCH /api/me                            | displayName, nullable                    | profile                    | 1     |
+| POST /api/admin/staff/invitations        | ADMIN, email                             | invited staff profile      | 1     |
 | GET /api/conversations                   | Authenticated owner                      | conversation[]             | 1     |
 | POST /api/conversations                  | createConversation                       | conversation               | 1     |
 | GET /api/conversations/:id/messages      | conversation ID                          | message[]                  | 1     |
