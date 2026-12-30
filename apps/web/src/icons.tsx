@@ -50,6 +50,7 @@ const shapes = {
   ),
   chart: <path d="M4 4v16h16M8.5 16v-4m4 4V8m4 8v-6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  trash: <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   exit: (
     <>

@@ -19,6 +19,7 @@ export function HistoryPanel({
   onNew,
   onSelect,
   onOpenResumes,
+  onDeleteAccount,
   onSignOut,
 }: {
   history: Conversation[];
@@ -33,6 +34,7 @@ export function HistoryPanel({
   onNew: () => void;
   onSelect: (thread: Conversation) => void;
   onOpenResumes: () => void;
+  onDeleteAccount?: () => void;
   onSignOut: () => void;
 }) {
   const initials = (email?.split("@")[0]?.slice(0, 2) || "AI").toUpperCase();
@@ -113,6 +115,14 @@ export function HistoryPanel({
           <Icon name="exit" size={17} />
         </button>
       </div>
+      {onDeleteAccount && (
+        <button
+          className="text-button delete-account"
+          onClick={onDeleteAccount}
+        >
+          Delete account
+        </button>
+      )}
     </aside>
   );
 }

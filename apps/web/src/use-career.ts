@@ -66,6 +66,13 @@ export function useCareer({
     }
   }
 
+  async function remove(resumeId: string) {
+    await api.deleteResume(resumeId);
+    setAttached([]);
+    resumes.reload();
+    loadedSearches.reload();
+  }
+
   async function search(resumeId: string, preferences?: JobPreferences) {
     setSearchError(undefined);
     setSearchingResumeId(resumeId);
@@ -106,6 +113,7 @@ export function useCareer({
     uploading,
     uploadError,
     upload,
+    remove,
     searchingResumeId,
     searchError,
     search,

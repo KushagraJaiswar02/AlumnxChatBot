@@ -14,7 +14,10 @@ import {
   RequestError,
 } from "../../lib/http.js";
 import { createRateLimit } from "../../middleware/rate-limit.js";
-import type { MeteredGemini } from "../analytics/metered-gemini.js";
+import {
+  GeminiRequestError,
+  type MeteredGemini,
+} from "../analytics/metered-gemini.js";
 import {
   extractResumeProfile,
   maxResumeBytes,
@@ -47,6 +50,30 @@ export function createResumeRouter(
       .limit(100);
     if (error) throw new Error("Could not load resumes.");
     res.json(resume.array().parse(data));
+  });
+
+  router.delete("/resumes/:id", async (req, res) => {
+    const actor = currentActor(res);
+    const resumeId = parseInput(id, req.params.id, "The resume ID is invalid.");
+    const admin = createAdminSupabase(env);
+    const { data, error } = await admin
+      .from("resumes")
+      .select("path:object_path")
+      .eq("id", resumeId)
+      .eq("owner_id", actor.id)
+      .maybeSingle();
+    if (error) throw new Error("Could not load the resume.");
+    if (!data) throw notFound("Resume");
+    // Remove the file first. If that fails, the record remains and the owner can retry.
+    const file = await admin.storage.from(resumeBucket).remove([data.path]);
+    if (file.error) throw new Error("Could not delete the resume file.");
+    const removed = await admin
+      .from("resumes")
+      .delete()
+      .eq("id", resumeId)
+      .eq("owner_id", actor.id);
+    if (removed.error) throw new Error("Could not delete the resume.");
+    res.status(204).end();
   });
 
   router.post(
@@ -131,6 +158,13 @@ export function createResumeRouter(
           conversationId,
         }),
       ).catch((error: unknown) => {
+        if (error instanceof GeminiRequestError)
+          throw new RequestError(
+            503,
+            "ANALYSIS_UNAVAILABLE",
+            "Resume analysis is unavailable right now. Your file is fine, so try again shortly.",
+            error,
+          );
         throw new RequestError(
           422,
           "RESUME_UNREADABLE",

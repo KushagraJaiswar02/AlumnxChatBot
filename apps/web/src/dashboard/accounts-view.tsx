@@ -141,6 +141,8 @@ function AccountTable({
               <TableCell>
                 {account.id === profile.id ? (
                   <span className="muted">Your account</span>
+                ) : account.role === "ADMIN" ? (
+                  <span className="muted">Protected</span>
                 ) : (
                   <Button
                     size="sm"

@@ -43,9 +43,11 @@ export function readPreferences(form: FormData): JobPreferences | undefined {
 export function ResumePanel({
   career,
   busy,
+  onDelete,
 }: {
   career: Career;
   busy: boolean;
+  onDelete: (resume: Resume) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const { data, error, loading, reload } = career.resumes;
@@ -112,6 +114,7 @@ export function ResumePanel({
               resume={resume}
               career={career}
               busy={busy}
+              onDelete={() => onDelete(resume)}
             />
           ))}
         </ul>
@@ -124,10 +127,12 @@ function ResumeCard({
   resume,
   career,
   busy,
+  onDelete,
 }: {
   resume: Resume;
   career: Career;
   busy: boolean;
+  onDelete: () => void;
 }) {
   const searching = career.searchingResumeId === resume.id;
   const error =
@@ -206,6 +211,14 @@ function ResumeCard({
           )}
         </form>
       )}
+      <button
+        className="text-button"
+        aria-label={"Delete " + resume.filename}
+        disabled={busy || searching}
+        onClick={onDelete}
+      >
+        Delete resume
+      </button>
     </li>
   );
 }

@@ -10,7 +10,7 @@ import { createAdminRouter } from "./modules/admin/router.js";
 import { createMeteredGemini } from "./modules/analytics/metered-gemini.js";
 import { createAnalyticsRouter } from "./modules/analytics/router.js";
 import { createSentimentRecorder } from "./modules/analytics/sentiment.js";
-import { authenticate } from "./modules/auth/authenticate.js";
+import { auditDenials, authenticate } from "./modules/auth/authenticate.js";
 import { createPlatformRouter } from "./modules/auth/router.js";
 import { createOrchestrator } from "./modules/conversations/orchestrator.js";
 import { createConversationRouter } from "./modules/conversations/router.js";
@@ -77,7 +77,10 @@ export function createApp(
   });
 
   if (environment) {
+    // Without this, every visitor behind the host's proxy shares one rate limit.
+    app.set("trust proxy", environment.TRUST_PROXY_HOPS ?? 0);
     app.use("/api", createRateLimit({ limit: 240, windowMs: 60_000 }));
+    app.use("/api", auditDenials(environment, log));
     app.use("/api", authenticate(environment));
     app.use("/api", createPlatformRouter(environment));
     app.use("/api", createAnalyticsRouter(environment));

@@ -10,7 +10,7 @@ See [architecture](ARCHITECTURE.md) and [contracts](CONTRACTS.md). The stack is 
 
 ## Overall implementation status
 
-Phase 0 and Stages 1 to 4 passed. Stage 5 review and Stage 6 deployment remain. See [progress](PROGRESS.md) for evidence and measurements.
+Phase 0 and Stages 1 to 5 passed. Stage 6 deployment remains and needs approval. See [progress](PROGRESS.md) and [compliance](COMPLIANCE.md).
 
 ## Completed requirements
 
@@ -18,7 +18,7 @@ Knowledge ingestion and grounded answers, resumes and job matching, job-specific
 
 ## Incomplete requirements
 
-Hosted migration, deployment, email link checks and the final demo. See [issues](ISSUES.md).
+Hosted migration, deployment, hosted email checks and the demo video. See [issues](ISSUES.md).
 
 ## Worker status
 
@@ -26,9 +26,10 @@ Stage 2 and 3 frontend work was done by one worker agent. The lead did the rest.
 
 ## Repository status
 
-- Integration branch: `feat/knowledge-rag-stage2` in `.worktrees/knowledge-rag-stage2`. It fast-forwards from `main` at `eef0d49` and has not been merged or pushed.
-- `main` still has uncommitted changes to the conversation repository and router and an untracked `20261230000400_turn_usage.sql`. Corrected versions are on the integration branch. The original migration cannot be applied because its grant names a function signature that does not exist. Discard those three changes before merging.
-- The other `-stage2` worktrees hold uncommitted partial work that is already included. They can be removed after the merge.
+- `feat/knowledge-rag-stage2` is merged into `main`. Nothing has been pushed.
+- The three uncommitted files that were on `main` are kept in the branch `backup/main-uncommitted-2026-12-30` and in a stash tagged `main-uncommitted-before-stage2-merge`. The merged versions replace them.
+- The other `-stage2` worktrees hold uncommitted partial work that is already included.
+- `docs/architecture-approval/` is deliberately uncommitted. It holds the architecture submission and internal notes.
 
 ## Verification status
 
@@ -48,7 +49,6 @@ See [issues](ISSUES.md).
 
 ## Immediate continuation plan
 
-1. Merge the integration branch into `main`.
-2. Get approval, then apply the migrations to the hosted Supabase project and follow [deployment](DEPLOYMENT.md).
-3. Verify hosted sign-up, invitation and password reset emails.
-4. Run the [demo walkthrough](DEMO.md) on the deployed app.
+1. Get approval, then follow the [deployment checklist](DEPLOYMENT.md#checklist).
+2. Verify hosted sign-up, invitation and password reset emails.
+3. Run the [demo walkthrough](DEMO.md) on the deployed app and record the video.

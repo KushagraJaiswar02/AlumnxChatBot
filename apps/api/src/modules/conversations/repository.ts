@@ -5,7 +5,6 @@ import {
   id,
   message,
   questionCategory,
-  usageTotals,
 } from "@alumnx/shared";
 import { z } from "zod";
 import {
@@ -162,6 +161,18 @@ export function createConversationRepository(
       return { summary, recentMessages };
     },
 
+    // Messages, job searches, ratings and attachments go with it. Resumes stay in the library.
+    async remove(conversationId: string) {
+      const { data, error } = await createAdminSupabase(env)
+        .from("conversations")
+        .delete()
+        .eq("id", conversationId)
+        .eq("owner_id", actor.id)
+        .select("id");
+      if (error) throw new Error("Could not delete the conversation.");
+      return data.length > 0;
+    },
+
     async ownsJobs(jobIds: string[]) {
       const { data, error } = await read
         .from("job_results")
@@ -179,41 +190,7 @@ export function createConversationRepository(
         { owner: actor.id, conversation: conversationId },
       );
       if (error) throw new Error("Could not load usage for this conversation.");
-      const result = z
-        .array(
-          z.object({
-            message_id: id.nullable(),
-            all_calls: z.boolean(),
-            input_tokens: z.number().nullable(),
-            output_tokens: z.number().nullable(),
-            total_tokens: z.number().nullable(),
-            cost_usd: z.number().nullable(),
-            calls: z.number(),
-            missing_usage_calls: z.number(),
-          }),
-        )
-        .parse(data);
-      function totals(row: (typeof result)[number]) {
-        return usageTotals.parse({
-          inputTokens: row.input_tokens,
-          outputTokens: row.output_tokens,
-          totalTokens: row.total_tokens,
-          estimatedCostUsd: row.cost_usd,
-          calls: row.calls,
-          missingUsageCalls: row.missing_usage_calls,
-        });
-      }
-      const conversationTotal = result.find((row) => row.all_calls);
-      if (!conversationTotal)
-        throw new Error("Conversation usage total is missing.");
-      return conversationUsage.parse({
-        conversation: totals(conversationTotal),
-        queries: result.flatMap((row) =>
-          !row.all_calls && row.message_id
-            ? [{ messageId: row.message_id, usage: totals(row) }]
-            : [],
-        ),
-      });
+      return conversationUsage.parse(data);
     },
 
     async append(

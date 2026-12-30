@@ -6,16 +6,18 @@ export function AuthScreen({
   client,
   loading,
   startupError,
+  linkError,
   retry,
 }: {
   client: SupabaseClient | null;
   loading: boolean;
   startupError: string;
+  linkError: string;
   retry: () => void;
 }) {
   const [signUp, setSignUp] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(linkError);
   const [notice, setNotice] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {

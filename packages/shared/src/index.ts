@@ -138,6 +138,14 @@ export const usageTotals = z.object({
 export const conversationUsage = z.object({
   conversation: usageTotals,
   queries: z.array(z.object({ messageId: id, usage: usageTotals })),
+  // messageId is null for work outside a question, such as reading a resume.
+  stages: z.array(
+    z.object({
+      messageId: id.nullable(),
+      stage: shortText,
+      usage: usageTotals,
+    }),
+  ),
 });
 export const usageEvent = z.strictObject({
   requestId: id,

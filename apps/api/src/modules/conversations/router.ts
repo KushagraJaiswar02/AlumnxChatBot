@@ -30,6 +30,7 @@ export interface FollowUp {
   requestId: string;
   ownerId: string;
   conversationId: string;
+  previousQuestion: string | null;
   previousAnswer: ConversationMessage;
   text: string;
 }
@@ -106,6 +107,19 @@ export function createConversationRouter(
       return;
     }
     res.json(usage);
+  });
+
+  router.delete("/:id", async (req, res) => {
+    const conversationId = id.safeParse(req.params.id);
+    if (!conversationId.success) {
+      localError(res, 400, "INVALID_INPUT", "The conversation ID is invalid.");
+      return;
+    }
+    if (!(await forActor(res).remove(conversationId.data))) {
+      localError(res, 404, "NOT_FOUND", "Conversation not found.");
+      return;
+    }
+    res.status(204).end();
   });
 
   const limitMessages = createRateLimit({
@@ -194,6 +208,9 @@ export function createConversationRouter(
         requestId,
         ownerId,
         conversationId: conversationId.data,
+        previousQuestion:
+          context.recentMessages.findLast(({ author }) => author === "USER")
+            ?.text ?? null,
         previousAnswer,
         text: body.data.text,
       });

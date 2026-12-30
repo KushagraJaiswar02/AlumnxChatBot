@@ -13,6 +13,9 @@ Shared Zod schemas live in `packages/shared/src/index.ts`. The feature routes be
 | GET /api/conversations/:id/messages          |                           | message[] including saved feedback               | Owner                     |
 | POST /api/conversations/:id/messages         | sendMessage               | 201 message[] for the new turn                   | Owner                     |
 | GET /api/conversations/:id/usage             |                           | conversationUsage                                | Owner                     |
+| DELETE /api/conversations/:id                |                           | 204                                              | Owner                     |
+| DELETE /api/resumes/:id                      |                           | 204, also removes the file and its job results   | Owner                     |
+| DELETE /api/me                               |                           | 204, also removes all files and data             | USER, STAFF               |
 | GET /api/resumes                             |                           | resume[], newest first                           | Owner                     |
 | POST /api/conversations/:id/resumes          | multipart field `file`    | 201 resume                                       | Owner                     |
 | POST /api/conversations/:id/job-searches     | findJobs                  | 201 jobSearch, ranked                            | Owner                     |

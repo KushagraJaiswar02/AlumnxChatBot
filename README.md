@@ -14,18 +14,20 @@ You need Node.js 24, a Supabase project, a Qdrant cluster, a Gemini API key and 
 
 ## Checks
 
-| Command                                                     | What it covers                                                          |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `npm run typecheck`, `npm run lint`, `npm run format:check` | Static checks                                                           |
-| `npm test`                                                  | Unit and HTTP tests with fixtures, no credentials needed                |
-| `npm run build`                                             | Production build                                                        |
-| `npm run verify:live -- knowledge`                          | Real grounded answers, fallbacks, partial answers and prompt injection  |
-| `npm run verify:live -- career`                             | Real resume extraction, job search, ranking and account isolation       |
-| `npm run verify:live -- platform`                           | Follow-ups, feedback, sentiment, analytics, roles, suspension and audit |
-| `psql -X -v ON_ERROR_STOP=1 -f tests/foundation-rls.sql`    | Row-level security. Rolls back its own records                          |
+| Command                                                     | What it covers                                                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run typecheck`, `npm run lint`, `npm run format:check` | Static checks                                                                                          |
+| `npm test`                                                  | Unit and HTTP tests with fixtures, no credentials needed                                               |
+| `npm run build`                                             | Production build                                                                                       |
+| `npm run verify:live -- knowledge`                          | Real grounded answers, fallbacks, partial answers and prompt injection                                 |
+| `npm run verify:live -- career`                             | Real resume extraction, job search, ranking and account isolation                                      |
+| `npm run verify:live -- platform`                           | Follow-ups, feedback, sentiment, analytics, roles, suspension and audit                                |
+| `npm run verify:live -- resilience`                         | Provider outages, rate limits and concurrent users. Gemini is simulated, apart from one embedding call |
+| `npx tsx scripts/evaluate-retrieval.ts`                     | Retrieval quality on labelled questions                                                                |
+| `psql -X -v ON_ERROR_STOP=1 -f tests/foundation-rls.sql`    | Row-level security. Rolls back its own records                                                         |
 
 The live checks refuse to run unless `SUPABASE_URL` is local. They use the configured Gemini, Qdrant and MCP services and delete the accounts they create. Leave a minute between parts on the Gemini free tier.
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md), [API contracts](docs/CONTRACTS.md), [deployment and troubleshooting](docs/DEPLOYMENT.md), [demo walkthrough](docs/DEMO.md), [decisions](docs/DECISIONS.md), [known issues](docs/ISSUES.md), [tasks](docs/TASKS.md), [handoff](docs/HANDOFF.md).
+[Architecture](docs/ARCHITECTURE.md), [API contracts](docs/CONTRACTS.md), [specification compliance](docs/COMPLIANCE.md), [deployment, rollback and troubleshooting](docs/DEPLOYMENT.md), [demo walkthrough](docs/DEMO.md), [decisions](docs/DECISIONS.md), [known issues](docs/ISSUES.md), [tasks](docs/TASKS.md), [handoff](docs/HANDOFF.md).

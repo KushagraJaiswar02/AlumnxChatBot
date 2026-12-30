@@ -145,7 +145,7 @@ function embeddingTokens(response: EmbedContentResponse): TokenUsage {
 const requestTimeoutMs = 15_000;
 
 // Keeps the HTTP status for logs and leaves out provider text, which can echo the prompt.
-class GeminiRequestError extends Error {
+export class GeminiRequestError extends Error {
   readonly retryAfterMs: number | null;
 
   constructor(source: unknown) {
