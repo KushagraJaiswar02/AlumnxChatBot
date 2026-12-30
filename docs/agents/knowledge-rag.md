@@ -1,48 +1,55 @@
 # Worker Checkpoint
 
 Worker: Knowledge RAG and conversation intelligence
-Branch: Unassigned
-Worktree: Unassigned
+Branch: feat/knowledge-rag
+Worktree: .worktrees/knowledge-rag
 Last updated: 2026-12-30
-Current task: Unassigned
-Current status: PENDING
+Current task: RAG-101
+Current status: REVIEW
 
 ## Completed work
 
-No tasks completed.
+- Implemented conversation listing, creation, message history, owner-scoped context, and authenticated turn persistence.
+- Added conversation routing and orchestration contracts with an optional adapter. Stage 1 returns only stored user messages.
+- Added the approved atomic turn migration and HTTP/REST fixture coverage.
 
 ## Current implementation
 
-No implementation assigned. Provisional scope covers knowledge ingestion, grounded answers, and conversation usage.
+Awaiting lead integration. The router exports `createConversationRouter(env)` and expects authenticated actor details at `res.locals.actor`.
 
 ## Technical decisions
 
-Approved file ownership and interfaces are pending Phase 0.
+- Reads use caller-scoped Supabase credentials and explicit owner filters. Privileged append writes use an invoker RPC restricted to the service role, checking and locking the active owner and conversation before writing.
+- The prompt context retains the most recent 12 messages within a 16,000-character text budget including any existing summary. Historical citations are excluded from prompt context.
+- Stage 1 stores the user's message without an assistant reply. Requests with job IDs are rejected until an orchestration adapter can authorize job context.
 
 ## Verification
 
-No worker commands, tests, type checks, or builds have run.
+- `npm test -- tests/knowledge-conversations.test.ts`: 3 passed, covering the HTTP contract, inaccessible resources, and query scoping and budgeting.
+- `npm run typecheck` and `npm run lint`: passed.
+- `npm run format:check -- --end-of-line auto`: passed with Git's Windows checkout line endings.
+- Applied both migrations to an isolated PostgreSQL 18.6 instance with Supabase schema fixtures. SQL assertions passed for service-role-only execution, scoped writes, suspended owners, updated timestamps, and rollback on invalid assistant data.
 
 ## Git state
 
-No worker commits, working changes, or pending merges.
+Foundation 0906ebd. Worker branch commit records this implementation and checkpoint.
 
 ## Blockers
 
-Phase 0 is awaiting the sources listed in [ISS-001](../ISSUES.md#iss-001).
+Managed Supabase and integrated full authentication smoke tests remain for the lead.
 
 ## Dependencies
 
-FND-004 and task-specific prerequisites in [the registry](../TASKS.md).
+The lead mounts the router with authentication and applies the dedicated migration.
 
 ## Remaining tasks
 
-RAG-201. Acceptance criteria are tracked in the registry and will be reconciled with the approved specification.
+RAG-101 integration acceptance, then RAG-201 when assigned.
 
 ## Exact continuation instructions
 
-After Phase 0, read the repository's AGENTS.md and the approved Architecture, Contracts, and Tasks documents. Inspect the assigned worktree with `git status --short --branch`. Open the files assigned by the lead, confirm dependencies for the first ready task, then run the verification commands recorded for it.
+Review apps/api/src/modules/conversations and the 20261230000200 migration. Mount the router under /api/conversations with the agreed authentication middleware. Apply both migrations to the target test database and verify a signed-in user can create a conversation, post a message and reload it, while a second user receives 404.
 
 ## Warnings
 
-Coordinate shared schema, contract, and package changes through the lead. Keep secrets and private resume data out of checkpoints and verification logs.
+Validate selected job IDs against the authenticated user's conversation before using job context. Use a Stage 2 grounded answer adapter and keep private message bodies and credentials out of logs.
