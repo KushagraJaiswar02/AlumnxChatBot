@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { setTimeout as wait } from "node:timers/promises";
 import type {
   EmbedContentParameters,
   EmbedContentResponse,
@@ -140,6 +141,64 @@ function embeddingTokens(response: EmbedContentResponse): TokenUsage {
   };
 }
 
+// Keeps the HTTP status for logs and leaves out provider text, which can echo the prompt.
+class GeminiRequestError extends Error {
+  readonly retryAfterMs: number | null;
+
+  constructor(source: unknown) {
+    const status =
+      source instanceof Error && "status" in source ? source.status : undefined;
+    super(
+      typeof status === "number"
+        ? "Gemini request failed with status " + status + "."
+        : "Gemini request failed.",
+    );
+    const requested = /"retryDelay":\s*"([\d.]+)s"/.exec(
+      source instanceof Error ? source.message : "",
+    )?.[1];
+    if (status === 429) this.retryAfterMs = Number(requested ?? 5) * 1000;
+    else this.retryAfterMs = status === 503 ? 1000 : null;
+  }
+}
+
+const embedResponseSchema = z.object({
+  embeddings: z.array(z.object({ values: z.array(z.number()) })),
+  usageMetadata: z.unknown().optional(),
+});
+
+// The SDK drops usageMetadata from embedding responses, so call the REST endpoint directly.
+async function embedWithUsage(
+  apiKey: string,
+  { model, contents, config }: EmbedContentParameters,
+): Promise<EmbedContentResponse> {
+  const name = "models/" + model.replace(/^models\//, "");
+  const items = Array.isArray(contents) ? contents : [contents];
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/" +
+      name +
+      ":batchEmbedContents",
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(20_000),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        requests: items.map((item) => ({
+          model: name,
+          content:
+            typeof item === "string" ? { parts: [{ text: item }] } : item,
+          outputDimensionality: config?.outputDimensionality,
+          taskType: config?.taskType,
+        })),
+      }),
+    },
+  );
+  if (!response.ok)
+    throw Object.assign(new Error("Gemini embedding request failed."), {
+      status: response.status,
+    });
+  return embedResponseSchema.parse(await response.json());
+}
+
 function estimateCost(
   counts: TokenUsage,
   rate: z.infer<typeof rateSchema> | undefined,
@@ -164,6 +223,24 @@ function estimateCost(
   return Number.isFinite(cost) ? cost : null;
 }
 
+const maxRetryWaitMs = 20_000;
+
+// Retries once when Gemini is busy. Each attempt is recorded as its own call.
+async function retryWhenBusy<Response>(attempt: () => Promise<Response>) {
+  try {
+    return await attempt();
+  } catch (error) {
+    if (
+      !(error instanceof GeminiRequestError) ||
+      error.retryAfterMs === null ||
+      error.retryAfterMs > maxRetryWaitMs
+    )
+      throw error;
+    await wait(error.retryAfterMs);
+    return attempt();
+  }
+}
+
 export function createMeteredGemini(
   env: Environment,
   dependencies?: MeterDependencies,
@@ -173,7 +250,12 @@ export function createMeteredGemini(
 
   function clients() {
     if (!bindings) {
-      const models = createGemini(env).models;
+      const gemini = createGemini(env).models;
+      const apiKey = env.GEMINI_API_KEY!;
+      const models: Models = {
+        generateContent: (parameters) => gemini.generateContent(parameters),
+        embedContent: (parameters) => embedWithUsage(apiKey, parameters),
+      };
       const supabase = createAdminSupabase(env);
       bindings = { models, record: (event) => recordUsage(supabase, event) };
     }
@@ -220,9 +302,9 @@ export function createMeteredGemini(
     let response: Response;
     try {
       response = await invoke(models);
-    } catch {
+    } catch (error) {
       await write(false, unknownUsage);
-      throw new Error("Gemini request failed.");
+      throw new GeminiRequestError(error);
     }
 
     await write(true, readUsage(response));
@@ -234,41 +316,46 @@ export function createMeteredGemini(
       context: ModelUsageContext,
       parameters: GenerateContentParameters,
     ) {
-      return measure(
-        context,
-        parameters.model,
-        (models) =>
-          models.generateContent({
-            ...parameters,
-            config: {
-              ...parameters.config,
-              automaticFunctionCalling: { disable: true },
-              httpOptions: {
-                ...parameters.config?.httpOptions,
-                retryOptions: { attempts: 1 },
+      return retryWhenBusy(() =>
+        measure(
+          context,
+          parameters.model,
+          (models) =>
+            models.generateContent({
+              ...parameters,
+              config: {
+                ...parameters.config,
+                automaticFunctionCalling: { disable: true },
+                httpOptions: {
+                  timeout: 30_000,
+                  ...parameters.config?.httpOptions,
+                  retryOptions: { attempts: 1 },
+                },
               },
-            },
-          }),
-        (response) =>
-          generationTokens(response, !!parameters.config?.cachedContent),
+            }),
+          (response) =>
+            generationTokens(response, !!parameters.config?.cachedContent),
+        ),
       );
     },
     embed(context: ModelUsageContext, parameters: EmbedContentParameters) {
-      return measure(
-        context,
-        parameters.model,
-        (models) =>
-          models.embedContent({
-            ...parameters,
-            config: {
-              ...parameters.config,
-              httpOptions: {
-                ...parameters.config?.httpOptions,
-                retryOptions: { attempts: 1 },
+      return retryWhenBusy(() =>
+        measure(
+          context,
+          parameters.model,
+          (models) =>
+            models.embedContent({
+              ...parameters,
+              config: {
+                ...parameters.config,
+                httpOptions: {
+                  ...parameters.config?.httpOptions,
+                  retryOptions: { attempts: 1 },
+                },
               },
-            },
-          }),
-        embeddingTokens,
+            }),
+          embeddingTokens,
+        ),
       );
     },
   };

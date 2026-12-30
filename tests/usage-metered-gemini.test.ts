@@ -84,7 +84,7 @@ describe("metered Gemini adapter", () => {
       ...generationRequest,
       config: {
         automaticFunctionCalling: { disable: true },
-        httpOptions: { retryOptions: { attempts: 1 } },
+        httpOptions: { timeout: 30_000, retryOptions: { attempts: 1 } },
       },
     });
     expect(record).toHaveBeenCalledExactlyOnceWith({

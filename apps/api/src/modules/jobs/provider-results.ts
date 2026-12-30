@@ -67,7 +67,11 @@ export function normalizeJobsSearchResult(
     throw new Error("Alumnx Jobs returned an oversized result.");
   const listings = [...response.matchAll(listingPattern)];
   if (!listings.length) {
-    if (/^no (?:matching |relevant )?jobs (?:were )?found\b/i.test(response))
+    if (
+      /^no (?:active |matching |relevant )*jobs (?:were )?found\b/i.test(
+        response,
+      )
+    )
       return [];
     throw new Error("Alumnx Jobs returned an unrecognized listing format.");
   }
@@ -124,4 +128,39 @@ export function normalizeJobsSearchResult(
   if (!seen.size)
     throw new Error("Alumnx Jobs returned an unrecognized listing format.");
   return [...seen.values()];
+}
+
+function known<Value>(first: Value, second: Value) {
+  return first ?? second;
+}
+
+// The two searches expose different fields for the same listing, so combine what each one knows.
+export function mergeJobs(groups: NormalizedJob[][]): NormalizedJob[] {
+  const merged = new Map<string, NormalizedJob>();
+  for (const { sourceKey, candidate } of groups.flat()) {
+    const saved = merged.get(sourceKey)?.candidate;
+    merged.set(sourceKey, {
+      sourceKey,
+      candidate: saved
+        ? {
+            ...saved,
+            company: known(saved.company, candidate.company),
+            location: known(saved.location, candidate.location),
+            workMode: known(saved.workMode, candidate.workMode),
+            technologies: known(saved.technologies, candidate.technologies),
+            requirements: {
+              skills: known(
+                saved.requirements.skills,
+                candidate.requirements.skills,
+              ),
+              experience: known(
+                saved.requirements.experience,
+                candidate.requirements.experience,
+              ),
+            },
+          }
+        : candidate,
+    });
+  }
+  return [...merged.values()];
 }

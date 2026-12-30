@@ -1,14 +1,13 @@
-import {
-  createConversation,
-  id,
-  questionCategory,
-  sendMessage,
-} from "@alumnx/shared";
-import type { z } from "zod";
+import { createConversation, id, sendMessage } from "@alumnx/shared";
 import { Router, type Response } from "express";
 import type { Environment } from "../../config/env.js";
+import { RequestError } from "../../lib/http.js";
+import { createRateLimit } from "../../middleware/rate-limit.js";
 import {
+  classifyQuestion,
   generateConversationAnswer,
+  type ConversationAnswer,
+  type ConversationMessage,
   type ConversationOrchestrator,
 } from "./orchestrator.js";
 import {
@@ -27,22 +26,12 @@ function localError(
     .json({ error: { code, message, requestId: res.locals.requestId } });
 }
 
-function classifyQuestion(
-  text: string,
-  hasJobs: boolean,
-): z.infer<typeof questionCategory> {
-  if (
-    hasJobs ||
-    /\b(job|opening|salary|compensation|job fit|hiring)\b/i.test(text)
-  )
-    return "JOB_SEARCH";
-  if (/\b(admission|enrol|enroll|fees?|pricing|eligibility)\b/i.test(text))
-    return "ADMISSIONS";
-  if (/\b(resume|résumé|cv)\b/i.test(text)) return "RESUME";
-  if (/\b(interview|career|prepare|skill gap)\b/i.test(text)) return "CAREER";
-  if (/\b(alumnx|labs|program|cohort|course|founder)\b/i.test(text))
-    return "COMPANY";
-  return "OTHER";
+export interface FollowUp {
+  requestId: string;
+  ownerId: string;
+  conversationId: string;
+  previousAnswer: ConversationMessage;
+  text: string;
 }
 
 export function createConversationRouter(
@@ -50,9 +39,11 @@ export function createConversationRouter(
   {
     repository = createConversationRepository,
     orchestrator,
+    onFollowUp,
   }: {
     repository?: typeof createConversationRepository;
     orchestrator?: ConversationOrchestrator;
+    onFollowUp?: (turn: FollowUp) => void;
   } = {},
 ) {
   const router = Router();
@@ -117,7 +108,13 @@ export function createConversationRouter(
     res.json(usage);
   });
 
-  router.post("/:id/messages", async (req, res) => {
+  const limitMessages = createRateLimit({
+    limit: 20,
+    windowMs: 60_000,
+    key: (_req, res) => conversationActor.parse(res.locals.actor).id,
+  });
+
+  router.post("/:id/messages", limitMessages, async (req, res) => {
     const conversationId = id.safeParse(req.params.id);
     const body = sendMessage.safeParse(req.body);
     if (!conversationId.success || !body.success) {
@@ -146,24 +143,41 @@ export function createConversationRouter(
       return;
     }
 
+    const jobIds = [...new Set(body.data.jobIds)];
+    if (jobIds.length && !(await store.ownsJobs(jobIds))) {
+      localError(res, 404, "NOT_FOUND", "A selected job was not found.");
+      return;
+    }
+
     const requestId = id.parse(res.locals.requestId);
-    const answer = orchestrator
-      ? await generateConversationAnswer(orchestrator, {
-          actorId: conversationActor.parse(res.locals.actor).id,
+    const ownerId = conversationActor.parse(res.locals.actor).id;
+    let answer: ConversationAnswer | null = null;
+    if (orchestrator) {
+      try {
+        answer = await generateConversationAnswer(orchestrator, {
+          actorId: ownerId,
           conversationId: conversationId.data,
           requestId,
           message: body.data,
           context,
-        })
-      : null;
+        });
+      } catch (error) {
+        throw new RequestError(
+          503,
+          "ANSWER_UNAVAILABLE",
+          "The assistant couldn't answer right now. Your message wasn't sent, so you can try again.",
+          error,
+        );
+      }
+    }
     const messages = await store.append(
       conversationId.data,
       body.data.text,
       answer,
       {
         requestId,
-        category: classifyQuestion(body.data.text, !!body.data.jobIds?.length),
-        jobIds: body.data.jobIds ?? [],
+        category: classifyQuestion(body.data.text, jobIds.length > 0),
+        jobIds,
       },
     );
     if (!messages) {
@@ -171,6 +185,18 @@ export function createConversationRouter(
       return;
     }
     res.status(201).json(messages);
+
+    const previousAnswer = context.recentMessages.findLast(
+      ({ author }) => author === "ASSISTANT",
+    );
+    if (previousAnswer && !previousAnswer.feedback)
+      onFollowUp?.({
+        requestId,
+        ownerId,
+        conversationId: conversationId.data,
+        previousAnswer,
+        text: body.data.text,
+      });
   });
 
   return router;

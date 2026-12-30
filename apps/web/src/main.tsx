@@ -2,8 +2,9 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AuthScreen } from "./auth";
-import { ChatWorkspace } from "./chat-workspace";
 import { createBrowserSupabase } from "./lib/supabase";
+import { SetPasswordScreen } from "./set-password";
+import { SignedInApp } from "./signed-in-app";
 import "./styles.css";
 
 function configureAuth(): { client: SupabaseClient | null; error: string } {
@@ -17,6 +18,10 @@ function configureAuth(): { client: SupabaseClient | null; error: string } {
   }
 }
 
+// Read before the Supabase client consumes the invitation or recovery link.
+const openedFromEmailLink = /[#&]type=(invite|recovery)\b/.test(
+  window.location.hash,
+);
 const auth = configureAuth();
 
 function App() {
@@ -24,6 +29,7 @@ function App() {
   const [loading, setLoading] = useState(!!auth.client);
   const [startupError, setStartupError] = useState(auth.error);
   const [attempt, setAttempt] = useState(0);
+  const [needsPassword, setNeedsPassword] = useState(openedFromEmailLink);
   const client = auth.client;
 
   useEffect(() => {
@@ -55,9 +61,16 @@ function App() {
     };
   }, [client, attempt]);
 
+  if (client && session && needsPassword)
+    return (
+      <SetPasswordScreen
+        client={client}
+        onDone={() => setNeedsPassword(false)}
+      />
+    );
   if (client && session) {
     return (
-      <ChatWorkspace key={session.user.id} session={session} client={client} />
+      <SignedInApp key={session.user.id} session={session} client={client} />
     );
   }
 

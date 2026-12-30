@@ -216,16 +216,16 @@ export async function retrieveKnowledge(
   vectors: number[][],
   { topK, scoreThreshold }: { topK: number; scoreThreshold: number },
 ) {
+  const search = (query: number[]) =>
+    qdrant.query(alias, {
+      query,
+      with_payload: true,
+      limit: topK,
+      score_threshold: scoreThreshold,
+    });
+  // Searches are safe to repeat, so one retry covers brief network failures.
   const responses = await Promise.all(
-    vectors.map((query) =>
-      qdrant.query(alias, {
-        query,
-        with_payload: true,
-        limit: topK,
-        score_threshold: scoreThreshold,
-        filter: { must: [{ key: "embeddingModel", match: { value: model } }] },
-      }),
-    ),
+    vectors.map((query) => search(query).catch(() => search(query))),
   );
 
   const found = new Map<string, KnowledgeChunk>();

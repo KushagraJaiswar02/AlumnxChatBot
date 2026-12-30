@@ -31,20 +31,39 @@ export type RankJobs = (
   preferences?: z.infer<typeof jobPreferences>,
 ) => z.infer<typeof job>[];
 
+// Skills carry most of the weight because listings rarely state the other criteria.
+export const fitWeights = {
+  skills: 0.6,
+  experience: 0.2,
+  qualifications: 0.1,
+  projects: 0.1,
+};
+export const preferenceInfluence = 0.2;
+export const labelThresholds = { strong: 75, possible: 45 };
+
 function normalize(value: string) {
-  return value.toLowerCase().trim().replace(/\s+/g, " ");
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/(?<=\w)\.js$/, "")
+    .replace(/(?<=[a-z]{2})s$/, "");
 }
 
 function includesEvidence(evidence: readonly string[], criterion: string) {
   const query = normalize(criterion);
   if (!query) return false;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (evidence.some((entry) => normalize(entry) === query)) return true;
+  const literal = criterion
+    .trim()
+    .toLowerCase()
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const boundary = "[^\\p{L}\\p{N}+#]";
   const pattern = new RegExp(
-    "(?:^|" + boundary + ")" + escaped + "(?:$|" + boundary + ")",
+    "(?:^|" + boundary + ")" + literal + "s?(?:$|" + boundary + ")",
     "u",
   );
-  return evidence.some((entry) => pattern.test(normalize(entry)));
+  return evidence.some((entry) => pattern.test(entry.toLowerCase()));
 }
 
 function evaluate(
@@ -56,26 +75,69 @@ function evaluate(
       (requirements ?? []).map((item) => [normalize(item), item]),
     ).values(),
   ];
-  if (!unique.length || !evidence.length) {
+  if (!unique.length || !evidence.length)
     return { score: null, matched: [], notEvidenced: [] };
-  }
   const matched = unique.filter((item) => includesEvidence(evidence, item));
-  const notEvidenced = unique.filter(
-    (item) => !includesEvidence(evidence, item),
-  );
   return {
     score: Math.round((100 * matched.length) / unique.length),
     matched,
-    notEvidenced,
+    notEvidenced: unique.filter((item) => !matched.includes(item)),
   };
+}
+
+function requiredYears(requirements: readonly string[] | undefined) {
+  const text = requirements?.join(" ") ?? "";
+  if (/\bfreshers?\b/i.test(text)) return 0;
+  const years = /(\d+)\s*(?:\+|-|–|to|years?|yrs?)/i.exec(text)?.[1];
+  return years === undefined ? null : Number(years);
+}
+
+// Counts only durations the resume states outright. Overlapping roles take the longest value.
+function statedYears(experience: readonly string[]) {
+  const durations = experience.flatMap((entry) => [
+    ...[...entry.matchAll(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/gi)].map(
+      (match) => Number(match[1]),
+    ),
+    ...[
+      ...entry.matchAll(/\b((?:19|20)\d{2})\b[^\d]{1,20}\b((?:19|20)\d{2})\b/g),
+    ].map((match) => Math.max(0, Number(match[2]) - Number(match[1]))),
+  ]);
+  return durations.length ? Math.max(...durations) : null;
+}
+
+function experienceScore(
+  requirements: readonly string[] | undefined,
+  experience: readonly string[],
+) {
+  const required = requiredYears(requirements);
+  if (required === null) return null;
+  if (required === 0) return 100;
+  const stated = statedYears(experience);
+  return stated === null
+    ? null
+    : Math.round(100 * Math.min(1, stated / required));
+}
+
+function weightedFit(
+  breakdown: Record<keyof typeof fitWeights, number | null>,
+) {
+  // Without comparable skills the remaining criteria say too little about fit.
+  if (breakdown.skills === null) return null;
+  let total = 0;
+  let weight = 0;
+  for (const [name, share] of Object.entries(fitWeights)) {
+    const score = breakdown[name as keyof typeof fitWeights];
+    if (score === null) continue;
+    total += score * share;
+    weight += share;
+  }
+  return Math.round(total / weight);
 }
 
 function average(values: readonly (number | null)[]) {
   const known = values.filter((value) => value !== null);
   return known.length
-    ? Math.round(
-        known.reduce((total, value) => total + value, 0) / known.length,
-      )
+    ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
     : null;
 }
 
@@ -83,105 +145,88 @@ function preferredValue(
   preferred: string | undefined,
   actual: string | null | undefined,
 ) {
-  return preferred && actual
-    ? includesEvidence([actual], preferred)
-      ? 100
-      : 0
-    : null;
+  if (!preferred || !actual) return null;
+  return includesEvidence([actual], preferred) ? 100 : 0;
 }
 
-export const rankJobs: RankJobs = (profile, candidates, preferences) =>
+function fitLabel(score: number | null): z.infer<typeof job>["label"] {
+  if (score === null) return "UNKNOWN";
+  if (score >= labelThresholds.strong) return "STRONG_MATCH";
+  return score >= labelThresholds.possible ? "POSSIBLE_MATCH" : "STRETCH_ROLE";
+}
+
+function rankingScore({
+  objectiveScore,
+  preferenceScore,
+}: Pick<z.infer<typeof job>, "objectiveScore" | "preferenceScore">) {
+  if (objectiveScore === null) return -1;
+  return (
+    (1 - preferenceInfluence) * objectiveScore +
+    preferenceInfluence * (preferenceScore ?? objectiveScore)
+  );
+}
+
+export const rankJobs: RankJobs = (profile, candidates, preferences = {}) =>
   candidates
     .map((candidate) => {
-      const skills = evaluate(candidate.requirements.skills, profile.skills);
+      const {
+        requirements,
+        workMode,
+        workEnvironment,
+        technologies,
+        ...listing
+      } = candidate;
+      const skills = evaluate(requirements.skills, [
+        ...profile.skills,
+        ...profile.projects,
+        ...profile.experience,
+      ]);
       const breakdown = {
         skills: skills.score,
-        experience: evaluate(
-          candidate.requirements.experience,
+        experience: experienceScore(
+          requirements.experience,
           profile.experience,
-        ).score,
-        qualifications: evaluate(candidate.requirements.qualifications, [
+        ),
+        qualifications: evaluate(requirements.qualifications, [
           ...profile.qualifications,
           ...profile.education,
         ]).score,
-        projects: evaluate(candidate.requirements.projects, profile.projects)
-          .score,
+        projects: evaluate(requirements.projects, profile.projects).score,
       };
-      const objectiveScore = average(Object.values(breakdown));
-      const preferenceScore = preferences
-        ? average([
-            preferredValue(preferences.role, candidate.title),
-            preferredValue(preferences.location, candidate.location),
-            preferredValue(preferences.workMode, candidate.workMode),
-            preferredValue(
-              preferences.workEnvironment,
-              candidate.workEnvironment,
-            ),
-            evaluate(preferences.technologies, candidate.technologies ?? [])
-              .score,
-          ])
-        : null;
+      const objectiveScore = weightedFit(breakdown);
       const explanation =
         objectiveScore === null
-          ? "The listing or resume did not provide enough comparable evidence to score the fit."
+          ? "The listing or resume did not provide enough comparable skills to score the fit."
           : [
-              "Objective fit is the average of the criteria with evidence on both sides.",
               skills.matched.length
-                ? "Evidenced skills: " + skills.matched.join(", ") + "."
-                : "",
+                ? "Your resume shows " + skills.matched.join(", ") + "."
+                : "None of the listed skills appear in your resume.",
               skills.notEvidenced.length
-                ? "Skills not evidenced in the resume: " +
-                  skills.notEvidenced.join(", ") +
-                  "."
+                ? "It does not mention " + skills.notEvidenced.join(", ") + "."
+                : "",
+              requirements.experience?.length
+                ? "The listing asks for " +
+                  requirements.experience.join(", ") +
+                  " experience."
                 : "",
             ]
               .filter(Boolean)
               .join(" ");
-      const label =
-        objectiveScore === null
-          ? "UNKNOWN"
-          : objectiveScore >= 75
-            ? "STRONG_MATCH"
-            : objectiveScore >= 45
-              ? "POSSIBLE_MATCH"
-              : "STRETCH_ROLE";
-      const {
-        id,
-        company,
-        title,
-        description,
-        location,
-        compensation,
-        sourceUrl,
-        sourceTimestamp,
-      } = candidate;
-
       return {
-        id,
-        company,
-        title,
-        description,
-        location,
-        compensation,
-        sourceUrl,
-        sourceTimestamp,
+        ...listing,
         matchedSkills: skills.matched,
         missingSkills: skills.notEvidenced,
         explanation,
         objectiveScore,
-        preferenceScore,
+        preferenceScore: average([
+          preferredValue(preferences.role, candidate.title),
+          preferredValue(preferences.location, candidate.location),
+          preferredValue(preferences.workMode, workMode),
+          preferredValue(preferences.workEnvironment, workEnvironment),
+          evaluate(preferences.technologies, technologies ?? []).score,
+        ]),
         breakdown,
-        label,
-      } satisfies z.infer<typeof job>;
+        label: fitLabel(objectiveScore),
+      };
     })
-    .sort((left, right) => {
-      const fit = (entry: typeof left) =>
-        entry.objectiveScore === null
-          ? -1
-          : 0.8 * entry.objectiveScore +
-            0.2 * (entry.preferenceScore ?? entry.objectiveScore);
-      return (
-        fit(right) - fit(left) ||
-        (right.preferenceScore ?? -1) - (left.preferenceScore ?? -1)
-      );
-    });
+    .sort((left, right) => rankingScore(right) - rankingScore(left));

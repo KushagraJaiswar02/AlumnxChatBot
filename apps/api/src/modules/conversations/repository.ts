@@ -1,6 +1,7 @@
 import {
   conversation,
   conversationUsage,
+  feedbackRating,
   id,
   message,
   questionCategory,
@@ -26,7 +27,9 @@ export const conversationActor = z.object({
 type ConversationActor = z.infer<typeof conversationActor>;
 
 const conversationColumns = "id,title,created_at,updated_at";
-const messageColumns = "id,conversation_id,author,body,citations,created_at";
+const messageColumns =
+  "id,conversation_id,author,body,citations,created_at,feedback(rating)";
+const savedFeedback = z.object({ rating: feedbackRating }).nullish();
 const pageSize = 200;
 export const recentMessageLimit = 12;
 const contextCharacterLimit = 16000;
@@ -52,6 +55,7 @@ function toMessage(row: {
   body: unknown;
   citations: unknown;
   created_at: unknown;
+  feedback?: unknown;
 }) {
   return message.parse({
     id: row.id,
@@ -59,6 +63,7 @@ function toMessage(row: {
     author: row.author,
     text: row.body,
     citations: row.citations,
+    feedback: savedFeedback.parse(row.feedback)?.rating ?? null,
     createdAt: row.created_at,
   });
 }
@@ -154,6 +159,16 @@ export function createConversationRepository(
         remaining -= text.length;
       }
       return { summary, recentMessages };
+    },
+
+    async ownsJobs(jobIds: string[]) {
+      const { data, error } = await read
+        .from("job_results")
+        .select("id")
+        .eq("owner_id", actor.id)
+        .in("id", jobIds);
+      if (error) throw new Error("Could not load the selected jobs.");
+      return data.length === jobIds.length;
     },
 
     async usage(conversationId: string) {

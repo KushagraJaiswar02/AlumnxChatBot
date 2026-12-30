@@ -29,5 +29,10 @@ export function createGemini(env: Environment) {
 
 export function createQdrant(env: Environment) {
   if (!env.QDRANT_URL) throw new Error("Qdrant is not configured.");
-  return new QdrantClient({ url: env.QDRANT_URL, apiKey: env.QDRANT_API_KEY });
+  return new QdrantClient({
+    url: env.QDRANT_URL,
+    apiKey: env.QDRANT_API_KEY,
+    checkCompatibility: false,
+    timeout: 10_000,
+  });
 }
