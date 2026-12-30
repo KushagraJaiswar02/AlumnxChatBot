@@ -5,6 +5,7 @@ import { z } from "zod";
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   HOST: z.string().trim().min(1).default("127.0.0.1"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
   SUPABASE_URL: z.url().optional(),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),

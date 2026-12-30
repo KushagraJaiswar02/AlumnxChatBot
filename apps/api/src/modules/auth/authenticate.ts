@@ -1,8 +1,12 @@
 import { profile } from "@alumnx/shared";
 import type { RequestHandler, Response } from "express";
 import type { z } from "zod";
-import { createRequestSupabase } from "../../config/clients.js";
+import {
+  createAdminSupabase,
+  createRequestSupabase,
+} from "../../config/clients.js";
 import type { Environment } from "../../config/env.js";
+import { recordAudit } from "../analytics/events.js";
 
 type Profile = z.infer<typeof profile>;
 export type Actor = Pick<Profile, "id" | "role" | "status"> & {
@@ -18,6 +22,39 @@ export function platformError(
   res.status(status).json({
     error: { code, message, requestId: res.locals.requestId },
   });
+}
+
+// Records suspended accounts and disallowed roles that were refused.
+export function auditDenials(
+  env: Environment,
+  log: (entry: object) => void,
+): RequestHandler {
+  return (req, res, next) => {
+    const detail = req.method + " " + req.path.slice(0, 200);
+    res.on("finish", () => {
+      const actorId: string | undefined = res.locals.deniedAccountId;
+      if (!actorId) return;
+      void Promise.resolve()
+        .then(() =>
+          recordAudit(createAdminSupabase(env), {
+            actorId,
+            requestId: res.locals.requestId,
+            targetId: null,
+            action: "ACCESS_DENIED",
+            detail,
+            success: false,
+            createdAt: new Date().toISOString(),
+          }),
+        )
+        .catch(() =>
+          log({
+            requestId: res.locals.requestId,
+            error: "Could not record an access denial.",
+          }),
+        );
+    });
+    next();
+  };
 }
 
 export function authenticate(env: Environment): RequestHandler {
@@ -82,6 +119,7 @@ export function authenticate(env: Environment): RequestHandler {
     }
     const account = profile.parse(row);
     if (account.status !== "ACTIVE") {
+      res.locals.deniedAccountId = account.id;
       return platformError(
         res,
         403,
@@ -109,6 +147,7 @@ export function requireRole(...roles: Actor["role"][]): RequestHandler {
       return platformError(res, 401, "AUTH_REQUIRED", "Sign in to continue.");
     }
     if (actor.status !== "ACTIVE" || !roles.includes(actor.role)) {
+      res.locals.deniedAccountId = actor.id;
       return platformError(
         res,
         403,

@@ -224,12 +224,15 @@ export async function retrieveKnowledge(
       limit: topK,
       score_threshold: scoreThreshold,
     });
-  // Searches are safe to repeat, so short waits cover brief DNS and network failures.
+  // Searches are safe to repeat. The waits outlast short DNS failures, and the deadline stops
+  // an index that hangs from using every attempt.
   async function searchWithRetry(query: number[]) {
-    for (const delay of [400, 1200]) {
+    const deadline = performance.now() + 5000;
+    for (const delay of [400, 1200, 3000]) {
       try {
         return await search(query);
-      } catch {
+      } catch (error) {
+        if (performance.now() + delay > deadline) throw error;
         await wait(delay);
       }
     }

@@ -318,11 +318,52 @@
   font-size: 0.8rem;
 }
 
-.usage-readout {
+.usage-details {
   margin-top: 0.45rem;
   color: var(--muted);
   font-size: 0.72rem;
-  text-align: center;
+}
+
+.usage-details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.composer-wrap .usage-details summary,
+p.usage-details {
+  margin-inline: auto;
+}
+
+.usage-table {
+  max-width: 28rem;
+  margin: 0.4rem auto 0;
+  overflow-x: auto;
+}
+
+.usage-table table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table th,
+.usage-table td {
+  padding: 0.15rem 0.4rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.usage-table th:first-child {
+  text-align: left;
+}
+
+.header-action {
+  margin-left: auto;
+}
+
+.delete-account {
+  justify-self: start;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
 }
 
 .library-button.dashboard-link {

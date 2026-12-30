@@ -5,7 +5,10 @@ import {
   createOrchestrator,
   generateConversationAnswer,
 } from "../apps/api/src/modules/conversations/orchestrator.js";
-import { createKnowledgeOrchestrator } from "../apps/api/src/modules/knowledge/answer.js";
+import {
+  createKnowledgeOrchestrator,
+  containsQuote,
+} from "../apps/api/src/modules/knowledge/answer.js";
 import { embeddingDimensions } from "../apps/api/src/modules/knowledge/models.js";
 import { prepareKnowledge } from "../apps/api/src/modules/knowledge/source.js";
 
@@ -112,6 +115,17 @@ describe("grounded answers", () => {
     ]);
     const answer = await generateConversationAnswer(orchestrator, input);
     expect(answer?.text).toBe(claim.text);
+  });
+
+  it("accepts an abbreviated quote only within one table row", () => {
+    const rows =
+      "| Standard | Live classes | 100 rupees |\n| Plus | Placement | 250 rupees |";
+    expect(containsQuote(rows, "Standard ... 100 rupees")).toBe(true);
+    expect(containsQuote(rows, "Standard … 100 rupees")).toBe(true);
+    expect(containsQuote(rows, "Standard ... 250 rupees")).toBe(false);
+    expect(containsQuote(rows, "100 rupees ... Standard")).toBe(false);
+    expect(containsQuote(rows, "Standard ... 5")).toBe(false);
+    expect(containsQuote(rows, "...")).toBe(false);
   });
 
   it("drops claims whose quote is not in the evidence", async () => {

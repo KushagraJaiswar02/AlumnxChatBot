@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { createAdminSupabase } from "../../config/clients.js";
 import type { Environment } from "../../config/env.js";
+import { RequestError } from "../../lib/http.js";
 import { recordAudit } from "../analytics/events.js";
 import { type Actor, platformError, requireRole } from "./authenticate.js";
 
@@ -57,6 +58,44 @@ export function createPlatformRouter(env: Environment) {
         );
       }
       res.json(profile.parse(data));
+    },
+  );
+
+  router.delete(
+    "/me",
+    requireRole("USER", "STAFF", "ADMIN"),
+    async (_req, res) => {
+      const actor: Actor = res.locals.actor;
+      if (actor.role === "ADMIN")
+        throw new RequestError(
+          409,
+          "ADMIN_ACCOUNT",
+          "Administrator accounts are removed on the server.",
+        );
+      const admin = createAdminSupabase(env);
+      const files = admin.storage.from("resumes");
+      for (;;) {
+        const { data, error } = await files.list(actor.id, { limit: 100 });
+        if (error) throw new Error("Could not list the account's files.");
+        if (!data.length) break;
+        const removed = await files.remove(
+          data.map(({ name }) => actor.id + "/" + name),
+        );
+        if (removed.error || !removed.data.length)
+          throw new Error("Could not delete the account's files.");
+      }
+      const { error } = await admin.auth.admin.deleteUser(actor.id);
+      if (error) throw new Error("Could not delete the account.");
+      await recordAudit(admin, {
+        actorId: null,
+        requestId: res.locals.requestId,
+        targetId: null,
+        action: "ACCOUNT_DELETED",
+        detail: "Deleted by its owner",
+        success: true,
+        createdAt: new Date().toISOString(),
+      });
+      res.status(204).end();
     },
   );
 

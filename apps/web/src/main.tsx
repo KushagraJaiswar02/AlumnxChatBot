@@ -22,6 +22,8 @@ function configureAuth(): { client: SupabaseClient | null; error: string } {
 const openedFromEmailLink = /[#&]type=(invite|recovery)\b/.test(
   window.location.hash,
 );
+const linkFailed = /[#&]error_code=/.test(window.location.hash);
+if (linkFailed) window.history.replaceState(null, "", window.location.pathname);
 const auth = configureAuth();
 
 function App() {
@@ -29,6 +31,7 @@ function App() {
   const [loading, setLoading] = useState(!!auth.client);
   const [startupError, setStartupError] = useState(auth.error);
   const [attempt, setAttempt] = useState(0);
+  const [showLinkError, setShowLinkError] = useState(linkFailed);
   const [needsPassword, setNeedsPassword] = useState(openedFromEmailLink);
   const client = auth.client;
 
@@ -38,6 +41,7 @@ function App() {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
+      if (nextSession) setShowLinkError(false);
       setLoading(false);
     });
     let active = true;
@@ -79,6 +83,11 @@ function App() {
       client={client}
       loading={loading}
       startupError={startupError}
+      linkError={
+        showLinkError
+          ? "That email link is invalid or has expired. Enter your email and choose Forgot password to get a new one."
+          : ""
+      }
       retry={() => {
         setStartupError("");
         setLoading(true);

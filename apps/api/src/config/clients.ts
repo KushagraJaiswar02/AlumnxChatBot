@@ -33,6 +33,6 @@ export function createQdrant(env: Environment) {
     url: env.QDRANT_URL,
     apiKey: env.QDRANT_API_KEY,
     checkCompatibility: false,
-    timeout: 10_000,
+    timeout: 6_000,
   });
 }

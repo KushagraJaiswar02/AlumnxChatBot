@@ -46,6 +46,7 @@ export function SignedInApp({
           session={session}
           client={client}
           showDashboard={canViewDashboard}
+          canDeleteAccount={role === "USER" || role === "STAFF"}
         />
       </div>
       {onDashboard &&

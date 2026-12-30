@@ -1,6 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Composer } from "./composer";
+import { ConfirmDialog, type Confirmation } from "./confirm-dialog";
 import { ContextDrawer, SourcesPanel, type DrawerTab } from "./context-drawer";
 import { HistoryPanel } from "./history-panel";
 import { Icon } from "./icons";
@@ -12,9 +13,10 @@ import {
   type Conversation,
   type FeedbackRating,
 } from "./lib/chat-api";
+import { useLoad } from "./lib/use-load";
 import { MessageList } from "./message-list";
 import { ResumePanel } from "./resume-panel";
-import { UsageReadout } from "./usage-readout";
+import { UsageDetails } from "./usage-readout";
 import { useCareer } from "./use-career";
 
 const prompts = ["What is Alumnx AI Labs?", "What programs are available?"];
@@ -24,11 +26,13 @@ export function ChatWorkspace({
   session,
   client,
   showDashboard,
+  canDeleteAccount,
 }: {
   api: ChatApi;
   session: Session;
   client: SupabaseClient;
   showDashboard: boolean;
+  canDeleteAccount: boolean;
 }) {
   const [history, setHistory] = useState<Conversation[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -47,6 +51,7 @@ export function ChatWorkspace({
   const [mobileHistory, setMobileHistory] = useState(false);
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
   const [sourceMessageId, setSourceMessageId] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
   const input = useRef<HTMLTextAreaElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const activeId = active?.id;
@@ -130,6 +135,30 @@ export function ChatWorkspace({
       viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [lastMessageId, pendingText]);
 
+  const searches = career.searches.data ?? [];
+  // New messages, searches and resumes may have recorded more billable work.
+  const activity = [
+    lastMessageId,
+    searches[0]?.id,
+    career.resumes.data?.[0]?.id,
+  ].join();
+  const loadedUsage = useLoad(
+    useCallback(
+      async (signal: AbortSignal) => {
+        void activity;
+        return {
+          conversationId: activeId,
+          usage: activeId ? await api.usage(activeId, signal) : undefined,
+        };
+      },
+      [api, activeId, activity],
+    ),
+  );
+  const usage =
+    loadedUsage.data?.conversationId === activeId
+      ? loadedUsage.data?.usage
+      : undefined;
+
   function selectThread(thread: Conversation) {
     setMobileHistory(false);
     if (thread.id === activeId) return;
@@ -155,6 +184,39 @@ export function ChatWorkspace({
     } finally {
       setPending(false);
     }
+  }
+
+  function confirmDeleteThread(thread: Conversation) {
+    setConfirmation({
+      title: "Delete this conversation?",
+      description:
+        "Its messages, ratings and job results will be permanently deleted. Your resumes stay in the library.",
+      action: "Delete conversation",
+      async run() {
+        await api.deleteConversation(thread.id);
+        setHistory((previous) =>
+          previous.filter((entry) => entry.id !== thread.id),
+        );
+        setActive(undefined);
+        setMessages([]);
+        setThreadError("");
+        setSourceMessageId(null);
+        career.clearAttached();
+      },
+    });
+  }
+
+  function confirmDeleteAccount() {
+    setConfirmation({
+      title: "Delete your account?",
+      description:
+        "Your profile, conversations and resumes will be permanently deleted. This can't be undone.",
+      action: "Delete account",
+      async run() {
+        await api.deleteAccount();
+        await client.auth.signOut({ scope: "local" });
+      },
+    });
   }
 
   async function ensureConversation(title: string) {
@@ -238,7 +300,6 @@ export function ChatWorkspace({
   const sources = messages
     .filter((entry) => !sourceMessageId || entry.id === sourceMessageId)
     .flatMap((entry) => entry.citations);
-  const searches = career.searches.data ?? [];
 
   return (
     <main
@@ -274,6 +335,7 @@ export function ChatWorkspace({
           setDrawer("resumes");
           setMobileHistory(false);
         }}
+        onDeleteAccount={canDeleteAccount ? confirmDeleteAccount : undefined}
         onSignOut={() => void signOut()}
       />
 
@@ -300,6 +362,17 @@ export function ChatWorkspace({
             </button>
             <h1>{active?.title ?? "Workspace"}</h1>
           </div>
+          {active && (
+            <button
+              className="icon-button header-action"
+              aria-label="Delete conversation"
+              title="Delete conversation"
+              disabled={pending}
+              onClick={() => confirmDeleteThread(active)}
+            >
+              <Icon name="trash" />
+            </button>
+          )}
           <button
             className="icon-button"
             aria-label={drawerOpen ? "Hide context" : "Show context"}
@@ -347,6 +420,7 @@ export function ChatWorkspace({
           {(messages.length > 0 || pendingText) && (
             <MessageList
               messages={messages}
+              usage={usage}
               pendingText={pendingText}
               onShowSources={showSources}
               onRate={rate}
@@ -375,16 +449,14 @@ export function ChatWorkspace({
             onOpenResumes={() => setDrawer("resumes")}
             onSubmit={() => void submit()}
           />
-          {activeId && (
-            <UsageReadout
-              key={activeId}
-              api={api}
-              conversationId={activeId}
-              activity={[
-                lastMessageId,
-                searches[0]?.id,
-                career.resumes.data?.[0]?.id,
-              ].join()}
+          {loadedUsage.error && (
+            <p className="usage-details">Usage is unavailable.</p>
+          )}
+          {usage && usage.conversation.calls > 0 && (
+            <UsageDetails
+              label="This conversation"
+              totals={usage.conversation}
+              stages={usage.stages}
             />
           )}
         </div>
@@ -405,11 +477,28 @@ export function ChatWorkspace({
             />
           )}
           {drawer === "resumes" && (
-            <ResumePanel career={career} busy={pending || threadLoading} />
+            <ResumePanel
+              career={career}
+              busy={pending || threadLoading}
+              onDelete={(resume) =>
+                setConfirmation({
+                  title: "Delete this resume?",
+                  description:
+                    resume.filename +
+                    ", its extracted profile and its job results will be permanently deleted.",
+                  action: "Delete resume",
+                  run: () => career.remove(resume.id),
+                })
+              }
+            />
           )}
           {drawer === "jobs" && <JobsPanel career={career} />}
         </ContextDrawer>
       )}
+      <ConfirmDialog
+        confirmation={confirmation}
+        onClose={() => setConfirmation(undefined)}
+      />
     </main>
   );
 }

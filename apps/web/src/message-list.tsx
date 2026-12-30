@@ -3,9 +3,11 @@ import { Brand } from "./icons";
 import {
   readableError,
   type ChatMessage,
+  type ConversationUsage,
   type FeedbackRating,
 } from "./lib/chat-api";
 import { Markdown } from "./markdown";
+import { UsageDetails } from "./usage-readout";
 
 const ratings: { value: FeedbackRating; label: string }[] = [
   { value: "HAPPY", label: "Happy" },
@@ -57,11 +59,13 @@ function FeedbackButtons({
 
 export function MessageList({
   messages,
+  usage,
   pendingText,
   onShowSources,
   onRate,
 }: {
   messages: ChatMessage[];
+  usage?: ConversationUsage;
   pendingText: string;
   onShowSources: (messageId: string) => void;
   onRate: (messageId: string, rating: FeedbackRating) => Promise<void>;
@@ -71,7 +75,7 @@ export function MessageList({
 
   return (
     <ol className="message-list" aria-label="Messages" aria-live="polite">
-      {messages.map((entry) =>
+      {messages.map((entry, index) =>
         entry.author === "USER" ? (
           <UserTurn key={entry.id} text={entry.text} />
         ) : (
@@ -94,6 +98,7 @@ export function MessageList({
                 selected={entry.feedback}
                 onRate={(rating) => onRate(entry.id, rating)}
               />
+              <AnswerUsage usage={usage} questionId={messages[index - 1]?.id} />
             </div>
           </li>
         ),
@@ -109,6 +114,24 @@ export function MessageList({
         </li>
       )}
     </ol>
+  );
+}
+
+function AnswerUsage({
+  usage,
+  questionId,
+}: {
+  usage: ConversationUsage | undefined;
+  questionId: string | undefined;
+}) {
+  const query = usage?.queries.find((entry) => entry.messageId === questionId);
+  if (!usage || !query) return null;
+  return (
+    <UsageDetails
+      label="This answer"
+      totals={query.usage}
+      stages={usage.stages.filter((entry) => entry.messageId === questionId)}
+    />
   );
 }
 

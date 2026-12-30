@@ -31,9 +31,14 @@ type Decoder<T> = {
 };
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   signal?: AbortSignal;
   body?: unknown;
+};
+
+// Deletions return an empty response.
+const noContent: Decoder<undefined> = {
+  safeParse: () => ({ success: true, data: undefined }),
 };
 
 export function readableError(error: unknown) {
@@ -94,6 +99,13 @@ export function createChatApi(accessToken: string) {
       const body = createConversation.parse({ title });
       return request("/api/conversations", accessToken, conversation, { body });
     },
+    deleteConversation(conversationId: string) {
+      const path = "/api/conversations/" + encodeURIComponent(conversationId);
+      return request(path, accessToken, noContent, { method: "DELETE" });
+    },
+    deleteAccount() {
+      return request("/api/me", accessToken, noContent, { method: "DELETE" });
+    },
     messages(conversationId: string, signal?: AbortSignal) {
       const path = conversationPath(conversationId, "messages");
       return request(path, accessToken, message.array(), { signal });
@@ -120,6 +132,10 @@ export function createChatApi(accessToken: string) {
     },
     resumes(signal?: AbortSignal) {
       return request("/api/resumes", accessToken, resume.array(), { signal });
+    },
+    deleteResume(resumeId: string) {
+      const path = "/api/resumes/" + encodeURIComponent(resumeId);
+      return request(path, accessToken, noContent, { method: "DELETE" });
     },
     uploadResume(conversationId: string, file: File) {
       const body = new FormData();
