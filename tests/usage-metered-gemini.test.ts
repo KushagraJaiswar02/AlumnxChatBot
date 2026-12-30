@@ -84,7 +84,7 @@ describe("metered Gemini adapter", () => {
       ...generationRequest,
       config: {
         automaticFunctionCalling: { disable: true },
-        httpOptions: { timeout: 30_000, retryOptions: { attempts: 1 } },
+        httpOptions: { timeout: 15_000, retryOptions: { attempts: 1 } },
       },
     });
     expect(record).toHaveBeenCalledExactlyOnceWith({
@@ -256,11 +256,11 @@ describe("metered Gemini adapter", () => {
   it("records a failed event and returns a safe error", async () => {
     const { models, record, gemini } = fixture();
     models.generateContent.mockRejectedValue(
-      new Error("private vendor payload"),
+      Object.assign(new Error("private vendor payload"), { status: 403 }),
     );
 
     await expect(gemini.generate(context, generationRequest)).rejects.toThrow(
-      "Gemini request failed.",
+      "Gemini request failed with status 403.",
     );
 
     expect(record).toHaveBeenCalledTimes(1);
@@ -302,5 +302,30 @@ describe("metered Gemini adapter", () => {
         }),
       ),
     ).toThrow("Invalid GEMINI_PRICING_JSON configuration.");
+  });
+});
+
+describe("busy responses", () => {
+  it("retries a gateway failure once and records both attempts", async () => {
+    const { models, record, gemini } = fixture();
+    models.generateContent
+      .mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 504 }))
+      .mockResolvedValue(new GenerateContentResponse());
+    await gemini.generate(context, generationRequest);
+    expect(record.mock.calls.map(([event]) => event.success)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("does not retry a rejected request", async () => {
+    const { models, gemini } = fixture();
+    models.generateContent.mockRejectedValue(
+      Object.assign(new Error("private prompt"), { status: 400 }),
+    );
+    await expect(gemini.generate(context, generationRequest)).rejects.toThrow(
+      "Gemini request failed with status 400.",
+    );
+    expect(models.generateContent).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import type { QdrantClient } from "@qdrant/js-client-rest";
 import { z } from "zod";
 import {
@@ -223,10 +224,18 @@ export async function retrieveKnowledge(
       limit: topK,
       score_threshold: scoreThreshold,
     });
-  // Searches are safe to repeat, so one retry covers brief network failures.
-  const responses = await Promise.all(
-    vectors.map((query) => search(query).catch(() => search(query))),
-  );
+  // Searches are safe to repeat, so short waits cover brief DNS and network failures.
+  async function searchWithRetry(query: number[]) {
+    for (const delay of [400, 1200]) {
+      try {
+        return await search(query);
+      } catch {
+        await wait(delay);
+      }
+    }
+    return search(query);
+  }
+  const responses = await Promise.all(vectors.map(searchWithRetry));
 
   const found = new Map<string, KnowledgeChunk>();
   // Take the first hit for each subquery before considering each subquery's second hit.

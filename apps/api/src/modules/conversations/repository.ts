@@ -29,7 +29,8 @@ type ConversationActor = z.infer<typeof conversationActor>;
 const conversationColumns = "id,title,created_at,updated_at";
 const messageColumns =
   "id,conversation_id,author,body,citations,created_at,feedback(rating)";
-const savedFeedback = z.object({ rating: feedbackRating }).nullish();
+// PostgREST returns embedded rows as a list. New turns have no embedded feedback.
+const savedFeedback = z.array(z.object({ rating: feedbackRating })).default([]);
 const pageSize = 200;
 export const recentMessageLimit = 12;
 const contextCharacterLimit = 16000;
@@ -63,7 +64,7 @@ function toMessage(row: {
     author: row.author,
     text: row.body,
     citations: row.citations,
-    feedback: savedFeedback.parse(row.feedback)?.rating ?? null,
+    feedback: savedFeedback.parse(row.feedback)[0]?.rating ?? null,
     createdAt: row.created_at,
   });
 }

@@ -141,6 +141,9 @@ function embeddingTokens(response: EmbedContentResponse): TokenUsage {
   };
 }
 
+// Typical calls finish in 1 to 4 seconds, so retrying a stalled one beats waiting for it.
+const requestTimeoutMs = 15_000;
+
 // Keeps the HTTP status for logs and leaves out provider text, which can echo the prompt.
 class GeminiRequestError extends Error {
   readonly retryAfterMs: number | null;
@@ -157,7 +160,10 @@ class GeminiRequestError extends Error {
       source instanceof Error ? source.message : "",
     )?.[1];
     if (status === 429) this.retryAfterMs = Number(requested ?? 5) * 1000;
-    else this.retryAfterMs = status === 503 ? 1000 : null;
+    // A missing status means a timeout or dropped connection.
+    else
+      this.retryAfterMs =
+        typeof status !== "number" || status >= 500 ? 1000 : null;
   }
 }
 
@@ -179,7 +185,7 @@ async function embedWithUsage(
       ":batchEmbedContents",
     {
       method: "POST",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(requestTimeoutMs),
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         requests: items.map((item) => ({
@@ -327,7 +333,7 @@ export function createMeteredGemini(
                 ...parameters.config,
                 automaticFunctionCalling: { disable: true },
                 httpOptions: {
-                  timeout: 30_000,
+                  timeout: requestTimeoutMs,
                   ...parameters.config?.httpOptions,
                   retryOptions: { attempts: 1 },
                 },

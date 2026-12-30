@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
 import { healthResponse } from "@alumnx/shared";
 import express, { type ErrorRequestHandler } from "express";
 import type { Environment } from "./config/env.js";
@@ -17,6 +18,9 @@ import { createCareerAdvisor } from "./modules/jobs/advisor.js";
 import { createJobsRouter } from "./modules/jobs/router.js";
 import { createKnowledgeOrchestrator } from "./modules/knowledge/answer.js";
 import { createResumeRouter } from "./modules/resumes/router.js";
+
+// Present after a production build. In development Vite serves the frontend.
+const webBuild = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 function configuredOrchestrator(
   env: Environment,
@@ -41,6 +45,16 @@ export function createApp(
 ) {
   const app = express();
   app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    });
+    next();
+  });
+  // Static files are served before request logging, which covers the API only.
+  app.use(express.static(webBuild));
   app.use((req, res, next) => {
     const start = performance.now();
     const requestId = randomUUID();
